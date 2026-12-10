@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "python": "python3",
+  "models": [
+    {
+      "id": "reve-base",
+      "backend": {"kind": "braindecode", "architecture": "reve_base"},
+      "checkpoint": "../weights/reve-base.safetensors",
+      "overlap": {"physionet-mi": "known"}
+    },
+    {
+      "id": "cbramod",
+      "backend": {"kind": "braindecode", "architecture": "cbramod"},
+      "checkpoint": "../weights/cbramod.bin"
+    },
+    {
+      "id": "csbrain",
+      "backend": {"kind": "braindecode", "architecture": "csbrain"},
+      "checkpoint": "../weights/CSBrain.pth"
+    }
+  ],
+  "benchmarks": [
+    {"id": "bcic-2a", "bundle": "../data/bcic-2a"},
+    {"id": "bcic-2b", "bundle": "../data/bcic-2b"},
+    {"id": "physionet-mi", "bundle": "../data/physionet-mi"},
+    {"id": "p300", "bundle": "../data/p300"}
+  ],
+  "n_folds": 5,
+  "folds": [1, 2, 3, 4, 5],
+  "split_seed": 42,
+  "seeds": [0, 1, 2],
+  "adaptations": ["frozen_backbone", "full_finetune"],
+  "training": {
+    "epochs": 30,
+    "batch_size": 32,
+    "loader_workers": 4,
+    "learning_rate": 0.0001,
+    "weight_decay": 0.01,
+    "patience": 5
+  }
+}

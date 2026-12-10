@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "python": "python3",
+  "models": [
+    {
+      "id": "reve-base",
+      "backend": {"kind": "braindecode", "architecture": "reve_base"},
+      "checkpoint": "../weights/reve-base.safetensors"
+    },
+    {
+      "id": "cbramod",
+      "backend": {"kind": "braindecode", "architecture": "cbramod"},
+      "checkpoint": "../weights/cbramod.bin"
+    },
+    {
+      "id": "csbrain",
+      "backend": {"kind": "braindecode", "architecture": "csbrain"},
+      "checkpoint": "../weights/CSBrain.pth"
+    }
+  ],
+  "benchmarks": [{"id": "bcic-2a", "bundle": "../data/bcic-2a-pilot"}],
+  "n_folds": 3,
+  "folds": [1],
+  "split_seed": 42,
+  "seeds": [0],
+  "adaptations": ["frozen_backbone"],
+  "training": {
+    "epochs": 2,
+    "batch_size": 16,
+    "loader_workers": 0,
+    "learning_rate": 0.0001,
+    "weight_decay": 0.01,
+    "patience": 0
+  }
+}
