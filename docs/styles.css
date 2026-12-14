@@ -250,7 +250,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .seg { position: relative; user-select: none; -webkit-user-select: none; }
 .seg.slides button[aria-checked="true"] { background: none; color: var(--ink-2); } /* covered by .seg-ink */
 .seg-ink { position: absolute; inset: 0; min-width: max-content; display: flex; flex-wrap: inherit; padding: 2px; background: var(--ink); color: var(--surface); pointer-events: none; will-change: clip-path; }
-.seg-ink[hidden] { display: none; }
+.seg-ink[hidden], .seg .l-n { display: none; }
 .seg .seg-ink seg-b { color: inherit; }
 .seg :is(button, seg-b) .n { font-family: var(--font-mono); font-size: 10.5px; opacity: 0.6; font-weight: 400; }
 .seg-sm :is(button, seg-b) { height: 26px; padding: 0 10px; font-size: 12.5px; }
@@ -801,8 +801,9 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .seg :is(button, seg-b) { flex: 1 0 auto; justify-content: center; }
   .toolbar .ctl:first-child, .lb-bar .ctl:first-child, .lb-xbar { flex-direction: column; align-items: flex-start; gap: 7px; width: 100%; }
   .toolbar .seg, .lb-bar .ctl:first-child .seg, .lb-xbar .seg { width: 100%; }
-  .lb-bar .ctl:first-child .seg, .lb-xbar .seg { flex-wrap: wrap; border-radius: 20px; } /* too many to fit one row */
-  .lb-bar .ctl:first-child .seg-ink, .lb-xbar .seg-ink { min-width: 0; }
+  .seg .l-w { display: none; } /* short names, so every option fits on one row */
+  .seg .l-n { display: inline; }
+  .lb-bar .ctl:first-child .seg :is(button, seg-b), .lb-xbar .seg :is(button, seg-b) { padding: 0 6px; }
   .select select { height: 40px; font-size: 16px; } /* under 16px, iOS zooms the page on focus */
   .search { flex: 1 1 100%; min-width: 0; height: 42px; }
   .search input { font-size: 16px; }
@@ -888,6 +889,8 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .search input, .select select { font-size: 16px; }
 }
 @media (max-width: 350px) {
+  .lb-xbar .seg :is(button, seg-b) { padding: 0 4px; font-size: 12px; }
+  #mx-suite :is(button, seg-b) { padding: 0 6px; }
   .wrap { padding: 0 14px; }
   .nav a { font-size: 11px; letter-spacing: 0; }
 }

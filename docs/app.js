@@ -1955,17 +1955,17 @@
   // ═════════════════════════ LEADERBOARD (§05) ═════════════════════════
   const LB_URL = './data/leaderboard.json';
   const LB_TRACKS = [
-    ['T3_finetune_e2e', 'T3 5-Fold E2E'],
-    ['T1_frozen_linear', 'T1 Frozen Linear'],
-    ['T2_frozen_rich', 'T2 Attentive+SPD'],
-    ['T4_deploy_causal', 'T4 Causal Online'],
+    ['T3_finetune_e2e', 'T3 5-Fold E2E', 'T3 E2E'],
+    ['T1_frozen_linear', 'T1 Frozen Linear', 'T1 Linear'],
+    ['T2_frozen_rich', 'T2 Attentive+SPD', 'T2 SPD'],
+    ['T4_deploy_causal', 'T4 Causal Online', 'T4 Causal'],
   ];
   const LB_SCOPES = [['all', 'All tasks'], ['clean_core', 'Clean-Core']];
   const LB_X = [
-    { k: 'hours', label: 'Wall-hours', axis: 'Benchmark wall-hours', get: (s) => s.total_bench_wall_hours, log: false, higher: false, fmt: (v) => fmtAxis(v), unit: 'h' },
+    { k: 'hours', label: 'Wall-hours', short: 'Hours', axis: 'Benchmark wall-hours', get: (s) => s.total_bench_wall_hours, log: false, higher: false, fmt: (v) => fmtAxis(v), unit: 'h' },
     { k: 'params', label: 'Params', axis: 'Parameters (M, log)', get: (s) => s.param_count_m, log: true, higher: false, fmt: (v) => fmtAxis(v), unit: 'M' },
-    { k: 'vram', label: 'Train VRAM', axis: 'Peak train VRAM (GB)', get: (s) => (s.max_vram_train_mb != null ? s.max_vram_train_mb / 1024 : null), log: false, higher: false, fmt: (v) => fmtAxis(v), unit: 'GB' },
-    { k: 'lat', label: 'Batch-1 latency', axis: 'Batch-1 latency (ms, log)', get: (s) => s.median_lat_b1_p50_ms, log: true, higher: false, fmt: (v) => fmtAxis(v), unit: 'ms' },
+    { k: 'vram', label: 'Train VRAM', short: 'VRAM', axis: 'Peak train VRAM (GB)', get: (s) => (s.max_vram_train_mb != null ? s.max_vram_train_mb / 1024 : null), log: false, higher: false, fmt: (v) => fmtAxis(v), unit: 'GB' },
+    { k: 'lat', label: 'Batch-1 latency', short: 'Latency', axis: 'Batch-1 latency (ms, log)', get: (s) => s.median_lat_b1_p50_ms, log: true, higher: false, fmt: (v) => fmtAxis(v), unit: 'ms' },
     { k: 'tput', label: 'Throughput', axis: 'Throughput (EEG-h / GPU-min, log)', get: (s) => s.mean_eeg_hours_per_gpu_min, log: true, higher: true, fmt: (v) => fmtAxis(v), unit: 'EEG-h/min' },
   ];
   const FAMILY_SHAPE = { 'pEEG-Omni': 'dot', 'pEEG-v9.4-Omni': 'dot', 'pEEG-SSL': 'ring', 'pEEG-Sphere': 'diamond', 'External-FM': 'square', Classical: 'triangle' };
@@ -2100,13 +2100,13 @@
     $('lb-sub').textContent = `${LB.models.length} models · ${nTasks} tasks · ${folds} folds · subject-disjoint${gpus.length ? ` · ${gpus.join(' / ')}` : ''}`;
 
     // controls
-    const segHtml = (items, cur, attr) => items.map(([k, l]) => `<button type="button" role="radio" data-${attr}="${esc(k)}" data-tip="${esc(LB_TIPS[k] || '')}" aria-checked="${k === cur}">${esc(l)}</button>`).join('');
+    const segHtml = (items, cur, attr) => items.map(([k, l, sh]) => `<button type="button" role="radio" data-${attr}="${esc(k)}" data-tip="${esc(LB_TIPS[k] || '')}" aria-checked="${k === cur}">${sh ? `<span class="l-w">${esc(l)}</span><span class="l-n">${esc(sh)}</span>` : esc(l)}</button>`).join('');
     const tracks = LB_TRACKS.filter(([k]) => m0.tracks && m0.tracks[k]);
     if (!tracks.find(([k]) => k === LB.track) && tracks.length) LB.track = tracks[0][0];
     $('lb-track').innerHTML = segHtml(tracks, LB.track, 't');
     const allN = Math.max(...LB.models.map((m) => (m.tracks[LB.track] && m.tracks[LB.track].all ? m.tracks[LB.track].all.n_tasks : 0)));
     $('lb-scope').innerHTML = segHtml(LB_SCOPES.map(([k, l]) => [k, k === 'all' ? `All ${allN || ''}`.trim() : l]), LB.scope, 's');
-    $('lb-x').innerHTML = segHtml(LB_X.map((x) => [x.k, x.label]), LB.x, 'x');
+    $('lb-x').innerHTML = segHtml(LB_X.map((x) => [x.k, x.label, x.short]), LB.x, 'x');
     const bindSeg = (id, attr, fn) => $(id).addEventListener('click', (e) => {
       const b = e.target.closest(`button[data-${attr}]`);
       if (!b) return;
