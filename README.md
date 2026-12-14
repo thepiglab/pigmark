@@ -7,9 +7,9 @@
 [![Rust](https://img.shields.io/badge/Rust-2024_%C2%B7_1.89+-f74c00?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
 [![Tasks](https://img.shields.io/badge/Benchmarks-26_Tasks_%C2%B7_4_Fields-14b8a6?style=flat-square)](#-the-26-benchmarks)
 [![License](https://img.shields.io/badge/License-MIT-3b82f6?style=flat-square)](LICENSE)
-[![Live Explorer](https://img.shields.io/badge/Live_Explorer-Sunburst_%26_EEG-8b5cf6?style=flat-square)](https://thepiglab.github.io/pigmark/)
+[![Live Site](https://img.shields.io/badge/Live_Site-Explorer_%26_Leaderboard-8b5cf6?style=flat-square)](https://thepiglab.github.io/pigmark/)
 
-### [▶ Interactive Sunburst & Annotated EEG Explorer](https://thepiglab.github.io/pigmark/)
+### [▶ Interactive Atlas, EEG Explorer & Live Leaderboard](https://thepiglab.github.io/pigmark/)
 
 ≈23,013 h · 10,704 subjects · 2–128 channels · 12 real + 14 synthetic explorer waveforms
 
@@ -139,59 +139,13 @@ Click a name for its task card · **Waveforms ↗** opens the annotated EEG in t
 
 ## 🏆 Leaderboard
 
-**13 models · 26 tasks · 5 subject-disjoint folds · 95% CI** · [▶ Interactive leaderboard & Pareto frontiers](https://thepiglab.github.io/pigmark/#leaderboard)
+Live scores, 5-fold 95% confidence intervals, Pareto frontiers (wall-hours, parameters, VRAM, latency, throughput), radar profiles, and the full model × benchmark matrix live on the website so the README never goes stale:
 
-```text
-T3 fine-tune · mean primary score over 26 tasks · 5 folds · 95% CI
+### [▶ View the Live PigMark Leaderboard](https://thepiglab.github.io/pigmark/#leaderboard)
 
-                         0.50           0.65           0.80   mean  95% CI
-                         ├──────────────┼──────────────┤
-pEEG v9.4-Omni (Large)   ███████████████████████▌        0.735  [0.726, 0.744]
-pEEG v9.3-Omni (WASM)    ███████████████████████▍        0.734  [0.725, 0.743]
-pEEG v9.4-Omni (XXL)     ███████████████████████▏        0.731  [0.723, 0.740]
-pEEG v9.4-Omni (Titans)  ██████████████████████▎         0.722  [0.712, 0.732]
-pEEG v8 Tri-Rate         ████████████████████▏           0.701  [0.692, 0.711]
-pEEG v8 Titans-ICU       ████████████████████            0.700  [0.690, 0.710]
-REVE-Large               ████████████████▋               0.667  [0.656, 0.677]
-pEEG-Sphere              ██████████████▌                 0.645  [0.635, 0.655]
-LaBraM-Base              ██████████████▍                 0.644  [0.634, 0.654]
-REVE-Base                ██████████████▏                 0.642  [0.632, 0.652]
-pEEG-Sphere (HD128)      ████████████▉                   0.629  [0.618, 0.639]
-EEGConformer             ████████▍                       0.584  [0.573, 0.595]
-CBraMod                  █████▌                          0.555  [0.546, 0.564]
-```
-
-| # | Model | T1 | T2 | **T3** ± 95% CI | T4 | Clean-Core T3 | Params | Bench h | Train VRAM | Latency | Δ T3 vs REVE-Large |
-| --: | :-- | --: | --: | --: | --: | --: | --: | --: | --: | --: | :-- |
-| 1 | **pEEG v9.4-Omni (Large)** | 0.724 | 0.695 | **0.735** ±0.009 | 0.690 | 0.770 <sub>(14)</sub> | 311.3 M | 6.8 | 15.1 GiB | 15.5 ms | +6.9 pp · p = 1e-6 |
-| 2 | **pEEG v9.3-Omni (WASM)** | 0.709 | 0.694 | **0.734** ±0.009 | 0.671 | 0.760 <sub>(14)</sub> | 144.0 M | 3.1 | 25.3 GiB | 14.2 ms | +6.8 pp · p = 3e-6 |
-| 3 | **pEEG v9.4-Omni (XXL)** | 0.721 | 0.684 | **0.731** ±0.008 | 0.688 | 0.769 <sub>(14)</sub> | 804.2 M | 7.7 | 21.5 GiB | 17.1 ms | +6.5 pp · p < 1e-6 |
-| 4 | **pEEG v9.4-Omni (Titans)** | 0.713 | 0.689 | **0.722** ±0.010 | 0.677 | 0.763 <sub>(14)</sub> | 157.7 M | 9.0 | 8.7 GiB | 40.0 ms | +5.5 pp · p = 1e-6 |
-| 5 | **pEEG v8 Tri-Rate** | 0.671 | 0.650 | **0.701** ±0.010 | 0.637 | 0.701 <sub>(26)</sub> | 276.6 M | 6.5 | 14.7 GiB | 10.3 ms | +3.5 pp · p = 6.6e-4 |
-| 6 | **pEEG v8 Titans-ICU** | 0.667 | 0.641 | **0.700** ±0.010 | 0.632 | 0.700 <sub>(26)</sub> | 136.0 M | 8.3 | 8.5 GiB | 34.5 ms | +3.3 pp · p = 0.002 |
-| 7 | **REVE-Large** | 0.638 | 0.598 | **0.667** ±0.010 | 0.600 | 0.652 <sub>(22)</sub> | 390.0 M | 4.2 | 10.1 GiB | 6.5 ms | *reference* |
-| 8 | **pEEG-Sphere** | 0.638 | 0.614 | **0.645** ±0.010 | 0.591 | 0.645 <sub>(26)</sub> | 136.1 M | 8.4 | 20.6 GiB | 14.3 ms | -2.1 pp · p = 0.227 |
-| 9 | **LaBraM-Base** | 0.576 | 0.559 | **0.644** ±0.010 | 0.534 | 0.624 <sub>(22)</sub> | 5.8 M | 1.4 | 11.3 GiB | 4.8 ms | -2.2 pp · p = 0.199 |
-| 10 | **REVE-Base** | 0.600 | 0.577 | **0.642** ±0.010 | 0.560 | 0.620 <sub>(22)</sub> | 69.2 M | 2.7 | 4.2 GiB | 6.7 ms | -2.5 pp · p = 0.004 |
-| 11 | **pEEG-Sphere (HD128)** | 0.634 | 0.612 | **0.629** ±0.011 | 0.587 | 0.629 <sub>(26)</sub> | 52.7 M | 5.3 | 13.2 GiB | 12.7 ms | -3.8 pp · p = 0.053 |
-| 12 | **EEGConformer** | 0.467 | 0.492 | **0.584** ±0.011 | 0.441 | 0.584 <sub>(26)</sub> | 0.2 M | 0.8 | 2.7 GiB | 2.7 ms | -8.3 pp · p = 1.7e-4 |
-| 13 | **CBraMod** | 0.570 | 0.550 | **0.555** ±0.009 | 0.511 | 0.543 <sub>(22)</sub> | 4.9 M | 1.9 | 1.4 GiB | 6.5 ms | -11.2 pp · p = 2.7e-5 |
-
-<sub>Score = mean of per-task primary scores (AUROC or balanced accuracy). **Clean-Core** = only the tasks with
-`none_known` pretraining overlap for that model (n in brackets). Δ / p = paired Wilcoxon over shared tasks.
-Systems on NVIDIA B200: **Bench h** = wall-clock hours for all tracks, **Latency** = batch-1 p50.
-Generated from [`docs/data/leaderboard.json`](docs/data/leaderboard.json) (2026-12-14).
-Run on subject subsets (run/spec): HBN 128-ch 100/3,000 · TUAB 339/2,329 · TUSZ 435/675.</sub>
-
-<details><summary><b>Protocol notes</b> (5)</summary>
-
-- All 13 models evaluated on identical 5-fold strictly subject-disjoint splits across all 26 benchmarks (676/676 model-task units, 0 errors, NVIDIA B200 BF16).
-- Unified v1.0 leaderboard score uses AUROC for binary tasks and Balanced Accuracy for multiclass tasks; Macro-F1, Cohen kappa, AUPRC, and Brier score are archived per trial.
-- Clean-Core excludes any task with known pretraining corpus or multi-task supervision overlap (4 TUH tasks for REVE/LaBraM/CBraMod → 22 clean tasks; 12 overlapping tasks from the 14-task supervised Omni mix for pEEG-Omni → 14 zero-shot clean tasks; all 26 tasks are clean for Pure SSL pEEG v8 & Sphere).
-- hbn-128ch is evaluated exclusively on 100 strictly held-out HBN Release 5 (ds005509) subjects (binary sex AUROC) to ensure zero pretraining overlap with HBN Releases 1-4/6-11.
-- things-eeg uses 63 scalp EEG channels (non-EEG stim trigger channel 64 removed) across 12 balanced official THINGS semantic super-categories; bnci-p300 uses the 64-ch 1.0 s 12-subject ERP-BCI bundle; tuab/tusz use deterministic subject-complete 24,000-window (339/435 subject) subsets shared identically across all models.
-
-</details>
+- **Tracks:** `T1` Frozen Linear · `T2` Attentive + SPD · `T3` 5-Fold E2E Fine-Tune · `T4` Causal Online
+- **Scopes:** `All Tasks` vs. `Clean-Core` (excluding known pretraining overlap per model)
+- **Raw JSON:** [`docs/data/leaderboard.json`](docs/data/leaderboard.json)
 
 ---
 
