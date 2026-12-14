@@ -432,6 +432,16 @@
     if (Math.abs(dy) > 0.5) window.scrollBy({ top: dy, behavior: 'instant' });
   }
 
+  // phones: .m-tog opens the block after it, .m-all shows the rest of the table before it (hidden on wider screens)
+  document.querySelectorAll('.m-tog, .m-all').forEach((b) => b.addEventListener('click', () => {
+    const open = b.getAttribute('aria-expanded') !== 'true';
+    const set = () => b.setAttribute('aria-expanded', String(open));
+    const tbl = b.previousElementSibling;
+    if (b.matches('.m-tog')) { set(); if (b.parentNode.matches('.wf-grid')) b.parentNode.classList.toggle('more', open); return; }
+    const all = () => { set(); tbl.classList.toggle('all', open); tbl.parentNode.classList.toggle('m-open', open); };
+    keepPut(open ? tbl : b, all); // opening leaves the rows where they are, closing leaves the button
+  }));
+
   // clicking empty page deselects the benchmark
   const KEEP_SEL = '.dd-list, a, button, input, select, label, th, tr[data-id], .pt, .arc, #focus, #signals';
   function onBlankClick(e) {
@@ -992,7 +1002,7 @@
     const kids = f.children.filter((c) => c.value > 0);
     let summary = '';
     if (f.kind === 'root') { const ar = aggregate(f); summary = `${ar.real} real train-split EEG excerpts · ${ar.tasks - ar.real} synthetic illustrations.`; }
-    else if (f.kind === 'field' || f.kind === 'sub') summary = kids.map((c) => esc(c.name)).join(' · ');
+    else if (f.kind === 'field' || f.kind === 'sub') summary = `<span class="b-x">${kids.map((c) => esc(c.name)).join(' · ')}</span>`;
     else summary = esc(f.b.what_models_look_for || f.b.what_it_measures || f.b.paradigm || '');
     $('focus-summary').innerHTML = summary;
 
@@ -1430,7 +1440,7 @@
     const n = Math.max(1, chs.length);
     const W = Math.max(280, wrap.clientWidth);
     const small = W < 480;
-    const laneH = n <= 2 ? 124 : n <= 4 ? 90 : small ? 58 : 68;
+    const laneH = n <= 2 ? (small ? 104 : 124) : n <= 4 ? (small ? 74 : 90) : small ? 58 : 68;
     const anns = (ex.annotations || []).map((a, j) => ({
       j,
       t0: +(a.t_start_s != null ? a.t_start_s : a.start_s) || 0,
@@ -2109,7 +2119,7 @@
     if (!tracks.find(([k]) => k === LB.track) && tracks.length) LB.track = tracks[0][0];
     $('lb-track').innerHTML = segHtml(tracks, LB.track, 't');
     const allN = Math.max(...LB.models.map((m) => (m.tracks[LB.track] && m.tracks[LB.track].all ? m.tracks[LB.track].all.n_tasks : 0)));
-    $('lb-scope').innerHTML = segHtml(LB_SCOPES.map(([k, l]) => [k, k === 'all' ? `All ${allN || ''}`.trim() : l]), LB.scope, 's');
+    $('lb-scope').innerHTML = segHtml(LB_SCOPES.map(([k, l]) => [k, k === 'all' ? `All ${allN || ''}`.trim() : l, k === 'all' ? '' : 'Clean']), LB.scope, 's');
     $('lb-x').innerHTML = segHtml(LB_X.map((x) => [x.k, x.label, x.short]), LB.x, 'x');
     const bindSeg = (id, attr, fn) => $(id).addEventListener('click', (e) => {
       const b = e.target.closest(`button[data-${attr}]`);
@@ -2120,6 +2130,8 @@
     bindSeg('lb-track', 't', (v) => { LB.track = v; lbUpdate(true); });
     bindSeg('lb-scope', 's', (v) => { LB.scope = v; lbUpdate(true); });
     bindSeg('lb-x', 'x', (v) => { LB.x = v; renderPareto(true); });
+
+    $('lb-n').textContent = LB.models.length;
 
     // legend
     renderLegend();

@@ -237,12 +237,12 @@ html[data-logo="pig"] .brand-logo { margin-top: -5px; }
   html[data-copy="trim"] .kpi:nth-child(n + 3) { padding-left: 10px; border-left: 1px solid var(--rule-2); }
   .dd-btn { height: 42px; font-size: 14.5px; }
   .dd-list { font-size: 14.5px; }
-  .rd-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; }
+  .rd-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; }
   .rd-pick .ctl-label { display: none; }
-  .rd-sel { display: flex; }
-  .rd-key { flex: none; }
-  .rd-sel .select { flex: 1; }
-  .rd-sel .dd-btn { width: 100%; }
+  .rd-sel { display: flex; min-width: 0; }
+  .rd-key { flex: none; width: 14px; }
+  .rd-sel .select { flex: 1; min-width: 0; }
+  .rd-sel .dd-btn { width: 100%; min-width: 0; padding: 0 10px; column-gap: 8px; }
   .rd-table th,
   .rd-table td { padding-top: 8px; padding-bottom: 8px; }
   .footer-inner { gap: 6px 24px; }

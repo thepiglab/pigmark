@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=1797289302" />
-  <link rel="stylesheet" href="./themes.css?v=1797289302" />
+  <link rel="stylesheet" href="./styles.css?v=1797289644" />
+  <link rel="stylesheet" href="./themes.css?v=1797289644" />
   <script>
     // a returning visitor's light/dark choice, before first paint
     try { if (localStorage.getItem('pigmark-mode') === 'dark') Object.assign(document.documentElement.dataset, { mode: 'dark', palette: 'soil' }); } catch (e) {}
@@ -164,6 +164,7 @@
             <ol class="annots" id="wf-annots" aria-label="Annotations"></ol>
           </div>
 
+          <button class="m-tog" type="button" aria-expanded="false">Spectrum and signatures<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
           <div class="sigs-block">
             <p class="list-head">Target signatures</p>
             <ul class="sigs" id="wf-sigs" aria-label="Target signatures"></ul>
@@ -210,6 +211,7 @@
           </table>
           <p class="t-empty" id="task-empty" hidden>No tasks match.</p>
         </div>
+        <button class="m-all" type="button" aria-expanded="false"><span class="m-a">All 26 tasks</span><span class="m-b">Show fewer</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
       </div>
     </section>
 
@@ -280,6 +282,7 @@
               </div>
             </div>
           </figure>
+          <button class="m-tog" type="button" aria-expanded="false">Channel scaling<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
           <figure class="lb-fig lb-fig4">
             <div class="lb-xbar lb-xbar-ghost" aria-hidden="true"><span class="ctl-label">Channel scaling</span></div>
             <div class="plate">
@@ -297,7 +300,9 @@
             <tbody id="lb-rows"></tbody>
           </table>
         </div>
+        <button class="m-all" type="button" aria-expanded="false"><span class="m-a">All <span id="lb-n"></span> models</span><span class="m-b">Show fewer</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
 
+        <button class="m-tog" type="button" aria-expanded="false">Strengths by sub-domain<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
         <div class="mx-block rd-block" id="rd-block">
           <div class="mx-bar">
             <h3 class="mx-title">Strengths by sub-domain</h3>
@@ -316,6 +321,7 @@
           </div>
         </div>
 
+        <button class="m-tog" type="button" aria-expanded="false">Every model on every benchmark<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
         <div class="mx-block" id="mx-block">
           <div class="mx-bar">
             <h3 class="mx-title">Every model on every benchmark</h3>
@@ -332,6 +338,7 @@
           </div>
           <div class="sb-tip mx-tip" id="mx-tip" role="tooltip" hidden></div>
         </div>
+        <button class="m-tog" type="button" aria-expanded="false">Notes<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
         <ol class="lb-notes" id="lb-notes" aria-label="Protocol notes"></ol>
       </div>
     </section>
@@ -348,7 +355,7 @@
     </div>
   </footer>
 
-  <script src="./theme.js?v=1797289302" defer></script>
-  <script src="./app.js?v=1797289302" defer></script>
+  <script src="./theme.js?v=1797289644" defer></script>
+  <script src="./app.js?v=1797289644" defer></script>
 </body>
 </html>
