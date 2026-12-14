@@ -1,21 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-type="instrument" data-hero="original" data-order="atlas" data-logo="pig" data-copy="trim" data-mode="light" data-palette="pink">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PigMark · EEG Foundation Model Benchmark</title>
-  <meta name="description" content="PigMark: an open, Rust-first benchmark for EEG foundation models. 26 tasks, 4 fields, 4 evaluation tracks. PIG Lab, University of Florida." />
+  <meta name="description" content="PigMark: an open benchmark for EEG foundation models, scored on held-out subjects. 26 tasks, 4 fields, 4 evaluation tracks. PIG Lab, University of Florida." />
   <meta property="og:title" content="PigMark · EEG Foundation Model Benchmark" />
-  <meta property="og:description" content="An open, Rust-first benchmark for EEG foundation models. 26 tasks, 4 fields, 4 evaluation tracks. PIG Lab, University of Florida." />
+  <meta property="og:description" content="An open benchmark for EEG foundation models, scored on held-out subjects. 26 tasks, 4 fields, 4 evaluation tracks. PIG Lab, University of Florida." />
   <meta name="color-scheme" content="light" />
-  <meta name="theme-color" content="#F4EFE4" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23F4EFE4'/%3E%3Cpath d='M4 17h5l2.5-8 4 15 3.5-10 2 3H28' fill='none' stroke='%23E34A1E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <meta name="theme-color" content="#D8A798" />
+  <link rel="icon" href="./logo/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/allo-font@1.2.5/allo.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@1,6..72,300..500&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=20261214e" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" />
+  <link rel="stylesheet" href="./styles.css?v=1797276083" />
+  <link rel="stylesheet" href="./themes.css?v=1797276083" />
+  <script>
+    // a returning visitor's light/dark choice, before first paint
+    try { if (localStorage.getItem('pigmark-mode') === 'dark') Object.assign(document.documentElement.dataset, { mode: 'dark', palette: 'soil' }); } catch (e) {}
+  </script>
 </head>
 <body>
   <a class="skip" href="#atlas">Skip to atlas</a>
@@ -23,7 +26,7 @@
   <header class="topbar" id="top">
     <div class="wrap topbar-inner">
       <a class="brand" href="#top" aria-label="PigMark home">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8"/><path d="M5 17h4.5l2.5-8 4 15 3.5-10 2 3H27"/></svg>
+        <img class="brand-logo" src="./logo/pigmark-logo.svg" alt="" width="29" height="30">
         <span class="brand-name">PigMark</span>
       </a>
       <nav class="nav" aria-label="Sections">
@@ -45,9 +48,8 @@
     <section class="hero" id="atlas" aria-labelledby="hero-h">
       <div class="wrap hero-grid">
         <div class="hero-head">
-          <p class="eyebrow">§01 · EEG foundation model benchmark · PIG Lab / UF</p>
           <h1 class="hero-title" id="hero-h">PigMark</h1>
-          <p class="hero-line">An open, Rust-first benchmark for EEG foundation models. 26&nbsp;tasks, 4&nbsp;fields, 4&nbsp;evaluation tracks.</p>
+          <p class="hero-line">An open benchmark for EEG foundation models, scored on held-out subjects. 26&nbsp;tasks, 4&nbsp;fields, 4&nbsp;evaluation tracks.</p>
         </div>
 
         <aside class="focus" id="focus" aria-live="polite">
@@ -94,7 +96,6 @@
               <div class="sb-tip" id="sb-tip" role="tooltip" hidden></div>
             </div>
           </div>
-          <figcaption class="fig-cap"><span class="fig">Fig. 1 —</span> Field, sub-domain, benchmark, class. Click a slice to zoom in; click the centre or press <kbd>Esc</kbd> to zoom out.</figcaption>
         </figure>
       </div>
       <canvas id="hero-trace" class="hero-trace" aria-hidden="true"></canvas>
@@ -105,7 +106,7 @@
       <div class="wrap">
         <header class="sec-head">
           <span class="sec-num">§02</span>
-          <h2 id="signals-h">What the model is <em>looking for</em></h2>
+          <h2 id="signals-h">Signals</h2>
           <p class="sec-sub">3 annotated examples per task · hover for time &amp; voltage</p>
         </header>
 
@@ -145,7 +146,6 @@
               <div class="readout" id="wf-readout" hidden></div>
               <div class="wf-loading" id="wf-loading" hidden><span class="spinner"></span><span id="wf-loading-text">Loading</span></div>
             </div></div>
-            <figcaption class="wf-caption" id="wf-caption"></figcaption>
           </figure>
 
           <div class="wf-aside">
@@ -179,7 +179,7 @@
       <div class="wrap">
         <header class="sec-head">
           <span class="sec-num">§03</span>
-          <h2 id="pipeline-h">One binary, four <em>tracks</em></h2>
+          <h2 id="pipeline-h">Pipeline</h2>
           <p class="sec-sub">every stage SHA-256 pinned &amp; resumable</p>
         </header>
 
@@ -195,7 +195,7 @@
             <path d="M0 50 C30 50 30 12.5 60 12.5"/><path d="M0 50 C30 50 30 37.5 60 37.5"/><path d="M0 50 C30 50 30 62.5 60 62.5"/><path d="M0 50 C30 50 30 87.5 60 87.5"/>
           </svg>
           <div class="tracks">
-            <div class="track t1"><b>T1</b><span>Frozen Linear</span><em>Rust L-BFGS probe</em></div>
+            <div class="track t1"><b>T1</b><span>Frozen Linear</span><em>L-BFGS probe</em></div>
             <div class="track t2"><b>T2</b><span>Frozen Rich</span><em>attentive · SPD</em></div>
             <div class="track t3"><b>T3</b><span>Fine-Tune</span><em>AdamW · cosine</em></div>
             <div class="track t4"><b>T4</b><span>Deploy</span><em>causal EA · k-shot</em></div>
@@ -213,7 +213,7 @@
       <div class="wrap">
         <header class="sec-head">
           <span class="sec-num">§04</span>
-          <h2 id="tasks-h">All twenty&#8209;six <em>tasks</em></h2>
+          <h2 id="tasks-h">Tasks</h2>
           <p class="sec-sub">click a row to open its signals</p>
         </header>
 
@@ -223,7 +223,6 @@
             <input id="task-search" type="search" placeholder="Search tasks, metrics, licenses…" autocomplete="off" aria-label="Search tasks" />
           </label>
           <div class="chips" id="field-chips" role="group" aria-label="Filter by field"></div>
-          <div class="seg seg-sm" id="prov-filter" role="radiogroup" aria-label="Filter by waveform provenance"></div>
           <span class="t-count mono" id="task-count"></span>
         </div>
 
@@ -239,7 +238,6 @@
                 <th data-sort="subjects" class="num" scope="col">Subjects</th>
                 <th data-sort="metric" scope="col">Metric</th>
                 <th scope="col">Suites</th>
-                <th data-sort="origin" scope="col">Signal</th>
                 <th scope="col"><span class="sr">Task card</span></th>
               </tr>
             </thead>
@@ -255,7 +253,7 @@
       <div class="wrap">
         <header class="sec-head">
           <span class="sec-num">§05</span>
-          <h2 id="lb-h">Who wins, <em>at what cost</em></h2>
+          <h2 id="lb-h">Leaderboard</h2>
           <p class="sec-sub" id="lb-sub"></p>
         </header>
 
@@ -283,7 +281,6 @@
                 <div class="sb-tip lb-tip" id="lb-tip" role="tooltip" hidden></div>
               </div>
             </div>
-            <figcaption class="fig-cap" id="pareto-cap"></figcaption>
           </figure>
           <figure class="lb-fig lb-fig4">
             <div class="lb-xbar lb-xbar-ghost" aria-hidden="true"><span class="ctl-label">Channel scaling</span></div>
@@ -292,7 +289,6 @@
                 <svg id="scaling" role="img" aria-label="Latency and memory versus channel count"></svg>
               </div>
             </div>
-            <figcaption class="fig-cap" id="scaling-cap"></figcaption>
           </figure>
         </div>
 
@@ -302,7 +298,24 @@
             <tbody id="lb-rows"></tbody>
           </table>
         </div>
-        <p class="fig-cap" id="lb-cap"></p>
+
+        <div class="mx-block rd-block" id="rd-block">
+          <div class="mx-bar">
+            <h3 class="mx-title">Strengths by sub-domain</h3>
+            <div class="rd-pick">
+              <label class="rd-sel"><i class="rd-key a" aria-hidden="true"></i><span class="vh">First model</span><span class="select"><select id="rd-a"></select></span></label>
+              <span class="ctl-label">vs</span>
+              <label class="rd-sel"><i class="rd-key b" aria-hidden="true"></i><span class="vh">Second model</span><span class="select"><select id="rd-b"></select></span></label>
+            </div>
+          </div>
+          <div class="rd-grid">
+            <div class="plate"><div class="lb-plot" id="radar-wrap"><svg id="radar" role="img" aria-label="Radar chart of two models' scores in each sub-domain; the same scores are in the table beside it"></svg></div></div>
+            <table class="rd-table">
+              <thead><tr><th scope="col">Sub-domain</th><th scope="col" id="rd-ha"></th><th scope="col" id="rd-hb"></th></tr></thead>
+              <tbody id="rd-rows"></tbody>
+            </table>
+          </div>
+        </div>
 
         <div class="mx-block" id="mx-block">
           <div class="mx-bar">
@@ -319,7 +332,6 @@
             </table>
           </div>
           <div class="sb-tip mx-tip" id="mx-tip" role="tooltip" hidden></div>
-          <p class="fig-cap" id="mx-cap"></p>
         </div>
         <ol class="lb-notes" id="lb-notes" aria-label="Protocol notes"></ol>
       </div>
@@ -328,11 +340,7 @@
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <div>
-        <p class="foot-brand">PigMark</p>
-        <p class="foot-credit">PIG Lab · University of Florida</p>
-      </div>
-      <p class="foot-policy" id="foot-policy"></p>
+      <p class="foot-credit">PIG Lab · University of Florida</p>
       <nav class="foot-links" aria-label="Footer">
         <a href="https://github.com/thepiglab/pigmark" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/thepiglab/pigmark/tree/main/docs/tasks" target="_blank" rel="noopener">Task cards</a>
@@ -341,6 +349,7 @@
     </div>
   </footer>
 
-  <script src="./app.js?v=20261214e" defer></script>
+  <script src="./theme.js?v=1797276083" defer></script>
+  <script src="./app.js?v=1797276083" defer></script>
 </body>
 </html>

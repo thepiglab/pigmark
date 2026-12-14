@@ -986,8 +986,8 @@
       ],
       "channels": 3,
       "montage": "C3, Cz, C4",
-      "window_s": 4.5,
-      "horizon_label": "4.5 s",
+      "window_s": 4.0,
+      "horizon_label": "4.0 s",
       "sfreq_hz": 200,
       "classes": [
         "Left Hand",
@@ -1026,7 +1026,7 @@
         "labram": "none_known",
         "eegpt": "none_known"
       },
-      "horizon": "4.5 s",
+      "horizon": "4.0 s",
       "sfreq": 200,
       "hours": 18,
       "protocol": "Inter-Subj + Cross-Sess",
@@ -1109,10 +1109,10 @@
         "open",
         "full"
       ],
-      "channels": 16,
-      "montage": "10-20 (16 ch)",
-      "window_s": 0.8,
-      "horizon_label": "0.8 s",
+      "channels": 64,
+      "montage": "10-10 (64 ch)",
+      "window_s": 1.0,
+      "horizon_label": "1.0 s",
       "sfreq_hz": 200,
       "classes": [
         "Non-Target",
@@ -1121,7 +1121,7 @@
       "n_classes": 2,
       "classes_label": "Binary",
       "task_type": "binary",
-      "subjects": 10,
+      "subjects": 12,
       "approx_hours": 10,
       "protocols": [
         "Inter-Subj",
@@ -1137,7 +1137,7 @@
       "source": "BNCI Horizon 2020 / IRCCS Fondazione Santa Lucia",
       "source_url": "https://bnci-horizon-2020.eu/database/data-sets",
       "citation": "Aric\u00f2, P., Aloise, F., Schettini, F., Salinari, S., Mattia, D., & Cincotti, F. (2014). Influence of P300 latency jitter on event related potential-based brain\u2013computer interface performance. J. Neural Eng. 11(3):035008. CC BY-NC-ND 4.0.",
-      "what_it_measures": "Detects fast, time-locked parietal P300 oddball deflections in 800 ms epochs \u2014 exposing temporal pooling blindness in foundation models.",
+      "what_it_measures": "Detects fast, time-locked parietal P300 oddball deflections in 1.0 s 64-ch epochs (ERP-BCI 12-subject bundle) \u2014 exposing temporal pooling blindness in foundation models.",
       "target_signatures": [
         "Positive centroparietal P300 deflection (+10\u201320 \u00b5V) peaking 300\u2013420 ms post-flash",
         "Preceding visual P100/N100 response over occipital Oz present on both target and non-target",
@@ -1151,11 +1151,11 @@
         "labram": "none_known",
         "eegpt": "none_known"
       },
-      "horizon": "0.8 s",
+      "horizon": "1.0 s",
       "sfreq": 200,
       "hours": 10,
       "protocol": "Inter-Subj + Cross-Sess",
-      "what_models_look_for": "Detects fast, time-locked parietal P300 oddball deflections in 800 ms epochs \u2014 exposing temporal pooling blindness in foundation models.",
+      "what_models_look_for": "Detects fast, time-locked parietal P300 oddball deflections in 1.0 s 64-ch epochs (ERP-BCI 12-subject bundle) \u2014 exposing temporal pooling blindness in foundation models.",
       "waveform_is_real": false,
       "waveform_provenance": "neurophysics_synthetic",
       "waveform_file": "data/waveforms/bnci-p300.json"
@@ -1493,21 +1493,21 @@
       "short_name": "THINGS-EEG",
       "field": "Cognitive & Biomarkers",
       "subdomain": "Affective & Perception",
-      "paradigm": "200-Way Rapid Visual Object Retrieval (64 ch)",
+      "paradigm": "12-Category Rapid Visual Object Decoding (63 scalp ch)",
       "suites": [
         "open",
         "full"
       ],
-      "channels": 64,
-      "montage": "10-10 (64 ch)",
+      "channels": 63,
+      "montage": "10-10 (63 scalp ch)",
       "window_s": 1.0,
       "horizon_label": "1.0 s",
       "sfreq_hz": 200,
       "classes": [
-        "200 Held-Out Visual Object Concepts"
+        "12 Balanced Official THINGS Semantic Super-Categories"
       ],
-      "n_classes": 200,
-      "classes_label": "200-way retrieval",
+      "n_classes": 12,
+      "classes_label": "12-cls",
       "task_type": "multiclass",
       "subjects": 10,
       "approx_hours": 80,
@@ -1515,17 +1515,17 @@
         "Cross-Sess",
         "Inter-Subj"
       ],
-      "primary_metric": "Top-1 / Top-5 Acc",
+      "primary_metric": "Bal. Acc",
       "license": "CC-BY 4.0 (OSF THINGS-EEG2)",
       "redistributable": false,
       "is_open": true,
       "access": "Open",
       "data_origin": "synthetic",
-      "origin_note": "Neurophysics-matched synthetic illustration (THINGS-EEG2 is CC-BY 4.0 on OSF and not yet staged on local cluster storage).",
+      "origin_note": "Neurophysics-matched synthetic illustration (THINGS-EEG2 is CC-BY 4.0 on OSF; benchmark uses 63 scalp EEG channels with stim trigger removed across 12 balanced official THINGS semantic super-categories).",
       "source": "OSF 3jk45 / Gifford et al.",
       "source_url": "https://osf.io/3jk45/",
       "citation": "Gifford, A. T., Dwivedi, K., Roig, G., & Cichy, R. M. (2022). A large and rich EEG dataset for modeling human visual object recognition. NeuroImage, 264, 119754. CC-BY 4.0.",
-      "what_it_measures": "Evaluates high-resolution visual perceptual representations by retrieving exact image concepts among 200 unseen object categories from 1 s 64-ch RSVP EEG.",
+      "what_it_measures": "Evaluates high-resolution visual perceptual representations by decoding 12 balanced official THINGS semantic super-categories from 1 s 63-ch RSVP EEG.",
       "target_signatures": [
         "Retinotopic early visual P100 (~100 ms) over primary occipital Oz/O1/O2",
         "Ventral-stream categorical N170/P220 waves (150\u2013250 ms) over lateral occipitotemporal PO8",
@@ -1543,7 +1543,7 @@
       "sfreq": 200,
       "hours": 80,
       "protocol": "Cross-Sess + Inter-Subj",
-      "what_models_look_for": "Evaluates high-resolution visual perceptual representations by retrieving exact image concepts among 200 unseen object categories from 1 s 64-ch RSVP EEG.",
+      "what_models_look_for": "Evaluates high-resolution visual perceptual representations by decoding 12 balanced official THINGS semantic super-categories from 1 s 63-ch RSVP EEG.",
       "waveform_is_real": false,
       "waveform_provenance": "neurophysics_synthetic",
       "waveform_file": "data/waveforms/things-eeg.json"
@@ -1676,11 +1676,11 @@
     },
     {
       "id": "hbn-128ch",
-      "name": "HBN 128-ch Developmental Brain Age & RT",
+      "name": "HBN 128-ch Developmental Sex (R5 Holdout)",
       "short_name": "HBN 128-ch",
       "field": "Cognitive & Biomarkers",
       "subdomain": "Developmental HD-EEG",
-      "paradigm": "128-ch Pediatric Brain Age & Reaction-Time Regression",
+      "paradigm": "128-ch Pediatric Binary Sex Classification (100 Held-Out R5 Subjects)",
       "suites": [
         "lite",
         "open",
@@ -1692,28 +1692,29 @@
       "horizon_label": "10 s & 3 min",
       "sfreq_hz": 200,
       "classes": [
-        "Continuous Regression (Brain Age, Reaction Time)"
+        "Female",
+        "Male"
       ],
-      "n_classes": 1,
-      "classes_label": "Regression (Age, RT)",
-      "task_type": "regression",
-      "subjects": 3000,
+      "n_classes": 2,
+      "classes_label": "Binary",
+      "task_type": "binary",
+      "subjects": 100,
       "approx_hours": 3200,
       "protocols": [
         "Inter-Subj",
         "Continuous"
       ],
-      "primary_metric": "R\u00b2 / MAE",
+      "primary_metric": "AUROC / Bal. Acc",
       "license": "CC BY-NC-SA 4.0 / ODC-By 1.0 (FCP-INDI)",
       "redistributable": false,
       "is_open": true,
       "access": "Open",
       "data_origin": "synthetic",
-      "origin_note": "Neurophysics-matched synthetic illustration (HBN-EEG EGI-128 benchmark target splits are staged via FCP-INDI and not redistributed here).",
+      "origin_note": "Neurophysics-matched synthetic illustration (HBN-EEG EGI-128 benchmark uses 100 strictly held-out Release 5 ds005509 subjects for binary sex AUROC).",
       "source": "FCP-INDI / Child Mind Institute",
       "source_url": "https://fcon_1000.projects.nitrc.org/indi/cmi_healthy_brain_network/",
       "citation": "Alexander, L. M., Escalera, J., Ai, L., et al. (2017). An open resource for transdiagnostic research in pediatric mental health and learning disorders. Scientific Data, 4, 170181.",
-      "what_it_measures": "Evaluates large-scale 128-channel EGI HydroCel continuous regression of developmental brain age (ages 5\u201321) and behavioral reaction time across 3,000+ youths.",
+      "what_it_measures": "Evaluates 128-channel EGI HydroCel developmental HD-EEG generalization via binary sex classification across 100 strictly held-out HBN Release 5 (ds005509) youths.",
       "target_signatures": [
         "Upward developmental shift in Individual Alpha Peak Frequency (~7.5 Hz at age 6 \u2192 10.5 Hz at age 16)",
         "Progressive cortical amplitude reduction and aperiodic 1/f spectral flattening with maturation",
@@ -1731,7 +1732,7 @@
       "sfreq": 200,
       "hours": 3200,
       "protocol": "Inter-Subj + Continuous",
-      "what_models_look_for": "Evaluates large-scale 128-channel EGI HydroCel continuous regression of developmental brain age (ages 5\u201321) and behavioral reaction time across 3,000+ youths.",
+      "what_models_look_for": "Evaluates 128-channel EGI HydroCel developmental HD-EEG generalization via binary sex classification across 100 strictly held-out HBN Release 5 (ds005509) youths.",
       "waveform_is_real": false,
       "waveform_provenance": "neurophysics_synthetic",
       "waveform_file": "data/waveforms/hbn-128ch.json"

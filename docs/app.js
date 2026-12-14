@@ -16,6 +16,10 @@
   const MIN_FONT = 7.5;
   const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // fingers: no hover, so the copy says "tap" and highlights don't stick to the last thing touched
+  const TOUCH = !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+  const CLICK = TOUCH ? 'Tap' : 'Click';
+
   const FIELD_ORDER = ['Clinical & ICU', 'Sleep & Vigilance', 'BCI & Neurotech', 'Cognitive & Biomarkers'];
   const FIELD_VAR = {
     'Clinical & ICU': '--f-clin',
@@ -130,7 +134,32 @@
   }
   const fieldColor = (f) => T.fields[f] || FIELD_FALLBACK[Math.max(0, FIELD_ORDER.indexOf(f)) % 4];
   const fieldTextColor = (f) => (f === 'Cognitive & Biomarkers' ? T.cogText : fieldColor(f));
+  // same colours as CSS references, for markup: these follow a theme switch by themselves
+  const fieldVar = (f) => (FIELD_VAR[f] ? `var(${FIELD_VAR[f]})` : fieldColor(f));
+  const fieldTextVar = (f) => (f === 'Cognitive & Biomarkers' ? 'var(--f-cog-text)' : fieldVar(f));
   const labelColor = (fill) => (luminance(fill) < 0.18 ? T.sbLabelInv : T.sbLabel);
+
+  // Re-read the CSS and repaint whatever has colours or fonts baked in (canvases, SVG, glyphs).
+  // Synchronous, so it can run inside a view transition; keeps zoom, selection, sort and scroll.
+  let redrawHero = () => {};
+  document.addEventListener('pigmark:theme', () => {
+    readTheme();
+    mcache.clear();
+    hatchCache.clear();
+    redrawHero();
+    if (!S.root) return;
+    colorize();
+    renderSunburst();
+    drawTrace();
+    drawPsd();
+    if (!LB.built) return;
+    renderLegend();
+    renderPareto(false);
+    renderScaling();
+    renderLbTable();
+    renderMatrix();
+    renderRadar(false);
+  });
 
   // text measurement for SVG label fitting
   const mctx = document.createElement('canvas').getContext('2d');
@@ -174,7 +203,7 @@
     psdHover: null,
     psd: null,
     sort: { key: null, dir: 1 },
-    filter: { q: '', fields: new Set(), prov: 'all' },
+    filter: { q: '', fields: new Set() },
   };
 
   // ───────────────────────── boot ─────────────────────────
@@ -204,9 +233,9 @@
     buildToolbar();
     buildExplorerChrome();
     buildTable();
-    fillFooter();
     initLeaderboard();
 
+    measureStage();
     computeLayout();
     S.focus = S.root;
     applyTargets(true);
@@ -217,6 +246,14 @@
     window.addEventListener('hashchange', () => route(false));
     document.addEventListener('keydown', onKey);
     document.addEventListener('click', onBlankClick);
+    // a button row that scrolls sideways brings the chosen button into view
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('.seg button');
+      const row = b && b.parentNode;
+      if (!row || row.scrollWidth <= row.clientWidth + 1) return;
+      const r = row.getBoundingClientRect(), q = b.getBoundingClientRect();
+      row.scrollBy({ left: q.left + q.width / 2 - r.left - r.width / 2, behavior: REDUCED ? 'auto' : 'smooth' });
+    });
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => { mcache.clear(); renderSunburst(); requestDraw(); });
     }
@@ -224,6 +261,7 @@
       const ro = new ResizeObserver(() => requestDraw());
       ro.observe($('trace-wrap'));
       ro.observe($('psd-wrap'));
+      new ResizeObserver(() => { if (measureStage()) applyTargets(true); }).observe(stage);
     } else {
       window.addEventListener('resize', requestDraw);
     }
@@ -235,6 +273,101 @@
       ? 'Open this page through a local web server (e.g. <code>python3 -m http.server</code> in <code>docs/</code>) so it can load <code>data/benchmarks.json</code>.'
       : `Could not load <code>data/benchmarks.json</code> (${esc(err && err.message)}).`;
     if (stage) stage.insertAdjacentHTML('beforeend', `<div class="fatal">${msg}</div>`);
+  }
+
+  // ───────────────────────── dropdowns ─────────────────────────
+  // The <select> stays in the page, hidden, as the value and the source of 'change' events;
+  // the button and list in front of it carry the site's own styling.
+  function syncDropdown(sel) {
+    const v = sel.parentNode.querySelector('.dd-val');
+    if (v) v.textContent = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : '';
+  }
+  function dropdown(sel) {
+    const box = sel.parentNode;
+    const opts = [...sel.options];
+    const btn = document.createElement('button');
+    const list = document.createElement('div');
+    const lab = document.querySelector(`label[for="${sel.id}"]`);
+    const name = (lab || sel.closest('label').querySelector('.vh')).textContent.trim();
+    btn.type = 'button'; btn.className = 'dd-btn'; btn.id = `${sel.id}-btn`;
+    btn.setAttribute('role', 'combobox');
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', `${sel.id}-list`);
+    btn.setAttribute('aria-label', name);
+    // every option is laid out at zero height, so the button is as wide as the longest and never changes size
+    btn.innerHTML = `<span class="dd-val"></span><span class="dd-size" aria-hidden="true">${opts.map((o) => `<span>${esc(o.text)}</span>`).join('')}</span><svg class="dd-chev" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>`;
+    list.className = 'dd-list'; list.id = `${sel.id}-list`; list.hidden = true;
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', name);
+    list.innerHTML = opts.map((o, i) => `<div class="dd-opt" role="option" id="${sel.id}-o${i}" data-i="${i}"><svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1"/></svg><span>${esc(o.text)}</span></div>`).join('');
+    sel.hidden = true;
+    if (lab) lab.htmlFor = btn.id;
+    box.insertBefore(btn, sel);
+    box.appendChild(list);
+    syncDropdown(sel);
+
+    let at = -1, typed = '', typedAt = 0;
+    const isOpen = () => !list.hidden;
+    const move = (i, scroll) => {
+      at = clamp(i, 0, opts.length - 1);
+      [...list.children].forEach((el, k) => el.classList.toggle('on', k === at));
+      btn.setAttribute('aria-activedescendant', `${sel.id}-o${at}`);
+      if (!scroll) return;
+      const el = list.children[at]; // scroll the list only, never the page
+      if (el.offsetTop < list.scrollTop) list.scrollTop = el.offsetTop - 4;
+      else if (el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = el.offsetTop + el.offsetHeight + 4 - list.clientHeight;
+    };
+    const away = (e) => { if (!box.contains(e.target)) close(); };
+    const open = () => {
+      [...list.children].forEach((el, k) => el.setAttribute('aria-selected', String(k === sel.selectedIndex)));
+      list.hidden = false;
+      list.classList.remove('up', 'end');
+      const b = btn.getBoundingClientRect(), h = list.offsetHeight + 8;
+      list.classList.toggle('up', innerHeight - b.bottom < h && b.top - 60 > h); // 60: the sticky header
+      list.classList.toggle('end', b.left + list.offsetWidth > document.documentElement.clientWidth - 8);
+      btn.setAttribute('aria-expanded', 'true');
+      move(Math.max(0, sel.selectedIndex), true);
+      document.addEventListener('pointerdown', away, true);
+    };
+    function close() {
+      list.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      btn.removeAttribute('aria-activedescendant');
+      document.removeEventListener('pointerdown', away, true);
+    }
+    const choose = (i) => {
+      close();
+      if (i === sel.selectedIndex) return;
+      sel.selectedIndex = i;
+      syncDropdown(sel);
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    btn.addEventListener('click', () => { if (isOpen()) close(); else open(); });
+    btn.addEventListener('blur', close);
+    list.addEventListener('pointerdown', (e) => e.preventDefault()); // keep focus on the button
+    list.addEventListener('mousedown', (e) => e.preventDefault());
+    list.addEventListener('pointermove', (e) => { const o = e.target.closest('.dd-opt'); if (o && +o.dataset.i !== at) move(+o.dataset.i); });
+    list.addEventListener('click', (e) => {
+      e.preventDefault(); // a wrapping <label> would pass the click to the button and reopen the list
+      const o = e.target.closest('.dd-opt');
+      if (o) choose(+o.dataset.i);
+    });
+    btn.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key, was = isOpen();
+      const steps = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: opts.length - 1, PageDown: at + 8, PageUp: at - 8 };
+      if (k === 'Tab') { if (was) choose(at); return; }
+      if (k === 'Escape') { if (!was) return; close(); } else if (k === 'Enter' || (k === ' ' && !(typed && e.timeStamp - typedAt < 600))) { if (was) choose(at); else open(); } else if (k in steps) { if (was) move(steps[k], true); else if (/^Arrow/.test(k)) open(); else return; } else if (k.length === 1) {
+        typed = e.timeStamp - typedAt < 600 ? typed + k.toLowerCase() : k.toLowerCase();
+        typedAt = e.timeStamp;
+        if (!was) open();
+        const n = opts.length, from = typed.length > 1 ? at : at + 1;
+        for (let j = 0; j < n; j++) { const c = (from + j) % n; if (opts[c].text.toLowerCase().startsWith(typed)) { move(c, true); break; } }
+      } else if (k !== 'ArrowLeft' && k !== 'ArrowRight') return;
+      e.preventDefault();
+      e.stopPropagation(); // the page's own arrow and Escape shortcuts
+    });
   }
 
   // ───────────────────────── routing ─────────────────────────
@@ -298,7 +431,7 @@
   }
 
   // clicking empty page deselects the model and the benchmark
-  const KEEP_SEL = 'a, button, input, select, label, th, tr[data-id], .pt, .arc, #focus, #signals';
+  const KEEP_SEL = '.dd-list, a, button, input, select, label, th, tr[data-id], .pt, .arc, #focus, #signals';
   function onBlankClick(e) {
     if (e.defaultPrevented || !e.target.closest || e.target.closest(KEEP_SEL)) return;
     if (String(window.getSelection && window.getSelection())) return; // finishing a text selection
@@ -405,10 +538,22 @@
   const isAncestor = (a, n) => { for (let p = n.parent; p; p = p.parent) if (p === a) return true; return false; };
   const ringsFor = (f) => Math.min(2, 4 - f.depth);
 
+  // The atlas is drawn 640 units wide whatever its size on screen; U is units per pixel.
+  let U = 1;
+  const isSmall = () => U > 1.6; // under 400px
+  function measureStage() {
+    const u = 640 / (svg.getBoundingClientRect().width || 640);
+    if (Math.abs(u - U) < 0.005) return false;
+    U = u;
+    return true;
+  }
+
   function geom(f) {
     const rings = ringsFor(f);
-    const R0 = rings === 2 ? 106 : rings === 1 ? 150 : R_OUT;
-    return { rings, R0, w: rings ? (R_OUT - R0) / rings : 0 };
+    const R0 = rings === 2 ? (isSmall() ? 86 : 106) : rings === 1 ? 150 : R_OUT;
+    // ring edges from the centre out; small charts give the outer ring, with its longer names, more room
+    const edges = rings === 2 ? [R0, isSmall() ? R0 + 88 : (R0 + R_OUT) / 2, R_OUT] : rings === 1 ? [R0, R_OUT] : [R0];
+    return { rings, R0, edges };
   }
   function targetFor(n, f, g) {
     if (n === f) return { a0: 0, a1: TAU, r0: 0, r1: g.R0, op: 1, c: 1 };
@@ -419,7 +564,7 @@
     if (k <= 0) return { a0: 0, a1: TAU, r0: 0, r1: 0, op: 0, c: 1 };
     if (k > g.rings) return { a0, a1, r0: R_OUT, r1: R_OUT, op: 0, c: 0 };
     const desc = isAncestor(f, n);
-    return { a0, a1, r0: g.R0 + (k - 1) * g.w, r1: g.R0 + k * g.w, op: desc && n.value > 0 ? 1 : 0, c: 0 };
+    return { a0, a1, r0: g.edges[k - 1], r1: g.edges[k], op: desc && n.value > 0 ? 1 : 0, c: 0 };
   }
 
   function applyTargets(instant) {
@@ -471,7 +616,7 @@
       p.setAttribute('fill-rule', 'evenodd');
       p.setAttribute('data-key', n.key);
       p.addEventListener('click', (e) => { e.stopPropagation(); onArcClick(n); });
-      p.addEventListener('pointerenter', () => setHover(n));
+      p.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; setHover(n); moveTip(e); }); // a tap zooms straight away
       p.addEventListener('pointermove', (e) => moveTip(e));
       p.addEventListener('pointerleave', () => setHover(null));
       n.el = p;
@@ -569,7 +714,9 @@
       return { x: rm * Math.sin(am), y: -rm * Math.cos(am), deg, lines, size, weight };
     };
 
-    for (const mode of order) {
+    // small charts try every way to fit the whole name, then a size smaller, before cutting it short
+    const tries = isSmall() ? [[8, false], [7, false], [8, true]].flatMap(([px, cut]) => order.map((o) => [o, cut, px * U])) : order.map((o) => [o, true, MIN_FONT]);
+    for (const [mode, cut, minS] of tries) {
       let hLim, lenFor;
       if (mode === 'rad') {
         hLim = span > Math.PI / 2 ? th : span * (g.r0 + PAD) - 2;
@@ -587,15 +734,19 @@
         };
       }
       let size = Math.round(Math.min(base, hLim * 0.78) * 2) / 2;
-      if (size < MIN_FONT) continue;
+      if (size < minS) continue;
       if (textW(text, size, weight) <= lenFor(size, 1)) return place(mode, [text], size);
       if (hLim >= size * 2.3) {
         const two = split2(text, size, weight);
         if (two && Math.max(textW(two[0], size, weight), textW(two[1], size, weight)) <= lenFor(size, 2)) return place(mode, two, size);
       }
-      for (let s = size - 0.5; s >= Math.max(MIN_FONT, base * 0.8); s -= 0.5) {
+      for (let s = size - 0.5; s >= (isSmall() ? minS : Math.max(minS, base * 0.8)); s -= 0.5) {
         if (textW(text, s, weight) <= lenFor(s, 1)) return place(mode, [text], s);
+        if (!isSmall() || hLim < s * 2.2) continue;
+        const two = split2(text, s, weight);
+        if (two && Math.max(textW(two[0], s, weight), textW(two[1], s, weight)) <= lenFor(s, 2)) return place(mode, two, s);
       }
+      if (!cut) continue;
       const t = truncate(text, size, weight, lenFor(size, 1));
       if (t) return place(mode, [t], size);
     }
@@ -622,13 +773,14 @@
       if (r < 40) { t.style.display = 'none'; return; }
       const info = centerInfo(n);
       const maxW = r * 1.32;
-      let ns = 14;
+      const nsMin = Math.max(9, isSmall() ? 8.5 * U : 0);
+      let ns = isSmall() ? 10.5 * U : 14;
       let lines = wrapLines(info.name, ns, 620, maxW);
-      while ((lines.length > 2 || lines.some((l) => textW(l, ns, 620) > maxW)) && ns > 9) { ns -= 1; lines = wrapLines(info.name, ns, 620, maxW); }
+      while ((lines.length > 2 || lines.some((l) => textW(l, ns, 620) > maxW)) && ns > nsMin) { ns -= 1; lines = wrapLines(info.name, ns, 620, maxW); }
       if (lines.length > 2) lines = [lines[0], truncate(lines.slice(1).join(' '), ns, 620, maxW) || ''];
       lines = lines.map((l) => (textW(l, ns, 620) > maxW ? truncate(l, ns, 620, maxW) || l : l));
       const big = Math.min(58, r * 0.46);
-      const smallS = 10;
+      const smallS = Math.max(10, isSmall() ? 8 * U : 0);
       const gap = 6;
       const hTot = lines.length * ns * 1.15 + gap + big + gap * 0.6 + smallS;
       let y = -hTot / 2;
@@ -644,7 +796,7 @@
       cls = 'lbl lbl-center';
     } else {
       const k = n.depth - S.focus.depth;
-      const base = k <= 1 ? 12 : 11;
+      const base = (k <= 1 ? (isSmall() ? 10.5 * U : 12) : (isSmall() ? 9 * U : 11));
       const weight = k <= 1 ? 640 : 560;
       const fit = fitRing(n.name, base, weight, g);
       if (!fit) { t.style.display = 'none'; return; }
@@ -727,19 +879,19 @@
     let html;
     const sw = n.kind === 'root' ? T.ink : fieldColor(n.field);
     if (n.kind === 'class') {
-      html = `<div class="t-k">Class · ${esc(n.b.short_name)}</div><div class="t-n"><i style="background:${sw}"></i>${esc(n.name)}</div><div class="t-h">Click to open signals</div>`;
+      html = `<div class="t-k">Class · ${esc(n.b.short_name)}</div><div class="t-n"><i style="background:${sw}"></i>${esc(n.name)}</div><div class="t-h">${CLICK} to open signals</div>`;
     } else if (n.kind === 'bench') {
       const b = n.b;
       const real = b.data_origin === 'real';
       html = `<div class="t-k">${esc(b.subdomain)}</div><div class="t-n"><i style="background:${sw}"></i>${esc(b.short_name)}</div>
         <div class="t-g"><span>channels</span><span>${esc(b.channels)}</span><span>hours</span><span>${esc(fmtFull(+b.approx_hours || 0))}</span><span>subjects</span><span>${esc(fmtFull(+b.subjects || 0))}</span><span>window</span><span>${esc(b.horizon_label || '')}</span><span>signal</span><span class="${real ? 'c-real' : 'c-synth'}">${real ? 'real excerpt' : 'synthetic'}</span></div>
-        <div class="t-h">${n === S.focus ? 'Click to zoom out' : 'Click to zoom · open signals'}</div>`;
+        <div class="t-h">${CLICK} to ${n === S.focus ? 'zoom out' : 'zoom · open signals'}</div>`;
     } else {
       const a = aggregate(n);
       const share = S.focus && S.focus.value ? Math.round((100 * n.value) / S.focus.value) : 100;
       html = `<div class="t-k">${KIND_LABEL[n.kind]}</div><div class="t-n"><i style="background:${sw}"></i>${esc(n.kind === 'root' ? 'PigMark' : n.name)}</div>
         <div class="t-g"><span>tasks</span><span>${a.tasks}</span><span>hours</span><span>${esc(fmtFull(a.hours))}</span><span>subjects</span><span>${esc(fmtFull(a.subjects))}</span><span>channels</span><span>${chRange(a)}</span>${n !== S.focus ? `<span>area</span><span>${share}%</span>` : ''}</div>
-        <div class="t-h">${n === S.focus ? (n.parent ? 'Click to zoom out' : 'Click a slice to zoom in') : 'Click to zoom in'}</div>`;
+        <div class="t-h">${CLICK} ${n === S.focus ? (n.parent ? 'to zoom out' : 'a slice to zoom in') : 'to zoom in'}</div>`;
     }
     tip.innerHTML = html;
     tip.hidden = false;
@@ -764,6 +916,7 @@
       const b = e.target.closest('button[data-suite]');
       if (b) setSuite(b.dataset.suite);
     });
+    dropdown($('area-select'));
     $('area-select').addEventListener('change', (e) => {
       S.area = e.target.value;
       computeLayout();
@@ -815,7 +968,7 @@
     for (let p = f; p; p = p.parent) chain.unshift(p);
     $('crumbs').innerHTML = chain.map((n, i) => {
       const last = i === chain.length - 1;
-      const sw = n.kind === 'root' ? '' : `<i class="sw" style="background:${fieldColor(n.field)}"></i>`;
+      const sw = n.kind === 'root' ? '' : `<i class="sw" style="background:${fieldVar(n.field)}"></i>`;
       return `${i ? '<span class="sep" aria-hidden="true">→</span>' : ''}<button type="button" data-key="${esc(n.key)}"${last ? ' aria-current="true"' : ''}>${sw}${esc(n.kind === 'root' ? 'PigMark' : n.name)}</button>`;
     }).join('');
     $('crumbs').onclick = (e) => {
@@ -826,7 +979,7 @@
     };
 
     // focus panel
-    const color = f.kind === 'root' ? T.ink : fieldColor(f.field);
+    const color = f.kind === 'root' ? 'var(--ink)' : fieldVar(f.field);
     $('focus').style.setProperty('--fc', color);
     $('focus-kicker').textContent = f.kind === 'root' ? `Suite · ${titleCase(S.suite)}`
       : f.kind === 'field' ? 'Field'
@@ -850,7 +1003,7 @@
         <span class="tag ${real ? 'real' : 'synth'}">${real ? 'REAL EXCERPT' : 'SYNTHETIC'}</span>`;
       $('focus-inspect').addEventListener('click', () => { openTask(f.b.id, { hash: true, scroll: true }); });
     } else {
-      act.innerHTML = f.parent ? `<button type="button" class="link-down" id="focus-up">← ${esc(f.parent.kind === 'root' ? 'PigMark' : f.parent.name)}</button>` : '<span class="hint">Click any slice to zoom in.</span>';
+      act.innerHTML = f.parent ? `<button type="button" class="link-down" id="focus-up">← ${esc(f.parent.kind === 'root' ? 'PigMark' : f.parent.name)}</button>` : `<span class="hint">${CLICK} any slice to zoom in.</span>`;
       const up = $('focus-up');
       if (up) up.addEventListener('click', () => zoomTo(f.parent));
     }
@@ -891,9 +1044,9 @@
         const sub = c.kind === 'bench' ? `${esc(c.b.channels)} ch` : plural(ca.tasks, 'task');
         const val = S.area === 'count' ? `${Math.round((100 * c.value) / (f.value || 1))}%` : `${fmtNum(c.value)} ${AREA_UNIT[S.area]}`;
         return `<li><button type="button" class="fl-btn" data-key="${esc(c.key)}">
-          <i class="sw" style="background:${c.color}"></i>
+          <i class="sw" style="background:color-mix(in srgb, ${fieldVar(c.field)} ${100 * (RAMP[c.depth] || 0.5)}%, var(--sb-mix))"></i>
           <span class="nm">${esc(c.kind === 'bench' ? c.b.short_name : c.name)}<small>${sub}</small></span>
-          <span class="bar"><i style="width:${((100 * c.value) / max).toFixed(1)}%;background:${fieldColor(c.field)}"></i></span>
+          <span class="bar"><i style="width:${((100 * c.value) / max).toFixed(1)}%;background:${fieldVar(c.field)}"></i></span>
           <span class="val">${esc(val)}</span></button></li>`;
       }).join('');
     }
@@ -918,7 +1071,7 @@
     // task switcher: every task by name, one row per field
     const strip = $('task-strip');
     const fields = uniq(S.order.map((id) => S.byId.get(id).field));
-    strip.innerHTML = fields.map((f) => `<div class="tg" role="group" aria-label="${esc(f)}" style="--c:${fieldColor(f)};--ct:${fieldTextColor(f)}">
+    strip.innerHTML = fields.map((f) => `<div class="tg" role="group" aria-label="${esc(f)}" style="--c:${fieldVar(f)};--ct:${fieldTextVar(f)}">
       <span class="tg-h"><i></i>${esc(f)}</span>
       <div class="tg-b">${S.order.filter((id) => S.byId.get(id).field === f).map((id) => `<button type="button" role="option" data-id="${esc(id)}" aria-selected="false">${esc(S.byId.get(id).short_name)}</button>`).join('')}</div></div>`).join('');
     strip.addEventListener('click', (e) => {
@@ -955,19 +1108,25 @@
 
     // canvas hover
     const cv = $('wf-canvas');
-    cv.addEventListener('pointermove', (e) => {
-      const r = cv.getBoundingClientRect();
-      S.hoverPt = { x: e.clientX - r.left, y: e.clientY - r.top };
-      requestDraw();
+    const scrub = (el, set, clear) => {
+      const at = (e) => {
+        const r = el.getBoundingClientRect();
+        set({ x: e.clientX - r.left, y: e.clientY - r.top, touch: e.pointerType === 'touch' });
+        requestDraw();
+      };
+      const off = () => { clear(); requestDraw(); };
+      el.addEventListener('pointerdown', at);
+      el.addEventListener('pointermove', at);
+      el.addEventListener('pointercancel', off);
+      el.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') off(); });
+      document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && e.target !== el) off(); });
+    };
+    scrub(cv, (p) => { S.hoverPt = p; }, () => {
+      if (!S.hoverPt) return;
+      S.hoverPt = null; $('wf-readout').hidden = true; setHl(-1);
     });
-    cv.addEventListener('pointerleave', () => { S.hoverPt = null; $('wf-readout').hidden = true; setHl(-1); requestDraw(); });
     const pc = $('psd-canvas');
-    pc.addEventListener('pointermove', (e) => {
-      const r = pc.getBoundingClientRect();
-      S.psdHover = { x: e.clientX - r.left, y: e.clientY - r.top };
-      requestDraw();
-    });
-    pc.addEventListener('pointerleave', () => { S.psdHover = null; $('psd-readout').hidden = true; requestDraw(); });
+    scrub(pc, (p) => { S.psdHover = p; }, () => { S.psdHover = null; $('psd-readout').hidden = true; });
   }
 
   function stepTask(d) {
@@ -1054,7 +1213,7 @@
   }
 
   function renderTaskHeader(b, wf) {
-    const fc = fieldColor(b.field);
+    const fc = fieldVar(b.field);
     $('signals').style.setProperty('--fc', fc);
     $('wf-kicker').innerHTML = `<i style="background:${fc}"></i>${esc(b.field)} · ${esc(b.subdomain)}`;
     $('wf-title').textContent = b.name;
@@ -1079,7 +1238,6 @@
     if (!wf) {
       $('wf-examples').innerHTML = '';
       $('wf-annots').innerHTML = '';
-      $('wf-caption').innerHTML = '';
       $('psd-note').innerHTML = '';
       $('psd-src').textContent = '';
     }
@@ -1131,11 +1289,10 @@
     S.hl = -1;
     document.querySelectorAll('#wf-examples button').forEach((b) => b.setAttribute('aria-selected', String(+b.dataset.ex === S.example)));
     const ex = wf.examples[S.example];
-    $('wf-caption').innerHTML = `<span class="fig">Fig. 2 —</span> <b>${esc(ex.label)}.</b> ${esc(ex.caption || '')}`;
     const anns = ex.annotations || [];
     $('wf-annots').innerHTML = anns.map((a, j) => {
       const t0 = +(a.t_start_s != null ? a.t_start_s : a.start_s), t1 = +(a.t_end_s != null ? a.t_end_s : a.end_s);
-      return `<li class="annot" data-i="${j}" style="--c:${annotColor(j)};--ct:${annotTextColor(j)}">
+      return `<li class="annot" data-i="${j}" style="--c:${fieldVar(S.byId.get(S.task).field)};--ct:${fieldTextVar(S.byId.get(S.task).field)}">
         <div class="annot-h"><span class="annot-n s${j % 3}">${j + 1}</span>${esc(a.title || a.label || '')}</div>
         <p class="annot-d">${esc(a.detail || a.note || '')}</p>
         <div class="annot-m">${esc((a.channels || []).join(' · '))} · ${t0.toFixed(2)}–${t1.toFixed(2)} s</div></li>`;
@@ -1263,7 +1420,8 @@
     const chs = wf.channels;
     const n = Math.max(1, chs.length);
     const W = Math.max(280, wrap.clientWidth);
-    const laneH = n <= 2 ? 124 : n <= 4 ? 90 : 68;
+    const small = W < 480;
+    const laneH = n <= 2 ? 124 : n <= 4 ? 90 : small ? 58 : 68;
     const anns = (ex.annotations || []).map((a, j) => ({
       j,
       t0: +(a.t_start_s != null ? a.t_start_s : a.start_s) || 0,
@@ -1274,6 +1432,10 @@
       tcolor: annotTextColor(j),
     }));
     const m = { l: 84, r: 18, t: anns.length > 1 ? 58 : 42, b: 40 };
+    if (small) { // a gutter only as wide as the longest channel name
+      m.l = clamp(Math.ceil(Math.max(...chs.map((c) => String(c).length)) * 6.7) + 20, 32, 84);
+      m.r = 10;
+    }
     const H = m.t + n * laneH + m.b;
     const ctx = setupCanvas(cv, W, H);
     const pw = W - m.l - m.r, ph = n * laneH;
@@ -1435,7 +1597,7 @@
       const avail = x1 - x0 - 26;
       let label = a.title.toUpperCase();
       ctx.textAlign = 'left';
-      if (avail > 30) {
+      if (avail > 30 && !(small && ctx.measureText(label).width > avail)) { // no room: the number alone, as in the list below
         while (label.length > 3 && ctx.measureText(label).width > avail) label = label.slice(0, -2);
         if (label !== a.title.toUpperCase()) label = `${label.trimEnd()}…`;
         const tw = ctx.measureText(label).width;
@@ -1471,14 +1633,18 @@
     for (let i = 0; i <= nMajor; i++) {
       const t = i * major;
       if (t > dur + 1e-6) break;
+      if (small && nMajor > 6 && i < nMajor && (i % 2 || nMajor - i < 2)) continue; // every other label
       const x = xOf(t);
       ctx.fillText(i === nMajor || t + major > dur + 1e-6 ? `${fmtT(t)} s` : fmtT(t), clamp(x, m.l + 6, W - m.r - 10), m.t + ph + 8);
     }
     // scale legend
     ctx.textAlign = 'left';
     ctx.fillStyle = T.ink3;
-    ctx.fillText(`${fmtT(uvDiv)} µV/div`, 10, m.t + ph + 8);
-    ctx.fillText(`${fmtT(minor)} s/div`, 10, m.t + ph + 22);
+    if (small) ctx.fillText(`${fmtT(uvDiv)} µV/div · ${fmtT(minor)} s/div`, m.l, m.t + ph + 23);
+    else {
+      ctx.fillText(`${fmtT(uvDiv)} µV/div`, 10, m.t + ph + 8);
+      ctx.fillText(`${fmtT(minor)} s/div`, 10, m.t + ph + 22);
+    }
 
     // hover crosshair
     const ro = $('wf-readout');
@@ -1505,8 +1671,8 @@
       const rw = ro.offsetWidth;
       let lx = hp.x + 14;
       if (lx + rw > W - 6) lx = hp.x - rw - 14;
-      ro.style.left = `${lx}px`;
-      ro.style.top = `${clamp(hp.y - 44, 4, H - 50)}px`;
+      ro.style.left = `${clamp(lx, 4, Math.max(4, W - rw - 4))}px`;
+      ro.style.top = `${clamp(hp.y - (hp.touch ? 76 : 44), 4, H - 50)}px`; // clear of the finger
     } else if (hp) {
       ro.hidden = true;
     }
@@ -1639,22 +1805,13 @@
   function buildTable() {
     const chips = $('field-chips');
     const fields = uniq(S.order.map((id) => S.byId.get(id).field));
-    chips.innerHTML = fields.map((f) => `<button type="button" data-f="${esc(f)}" aria-pressed="false" style="--c:${fieldColor(f)}"><i></i>${esc(f)}</button>`).join('');
+    chips.innerHTML = fields.map((f) => `<button type="button" data-f="${esc(f)}" aria-pressed="false" style="--c:${fieldVar(f)}"><i></i>${esc(f)}</button>`).join('');
     chips.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-f]');
       if (!b) return;
       const f = b.dataset.f;
       if (S.filter.fields.has(f)) S.filter.fields.delete(f); else S.filter.fields.add(f);
       b.setAttribute('aria-pressed', String(S.filter.fields.has(f)));
-      renderRows();
-    });
-    const prov = $('prov-filter');
-    prov.innerHTML = [['all', 'All'], ['real', 'Real'], ['synthetic', 'Synthetic']].map(([k, l]) => `<button type="button" role="radio" data-p="${k}" aria-checked="${k === 'all'}">${l}</button>`).join('');
-    prov.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-p]');
-      if (!b) return;
-      S.filter.prov = b.dataset.p;
-      prov.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
       renderRows();
     });
     $('task-search').addEventListener('input', (e) => { S.filter.q = e.target.value.trim().toLowerCase(); renderRows(); });
@@ -1687,6 +1844,68 @@
     renderRows();
   }
 
+  // ── sliding pill: each .seg gets an inverted copy of its labels, clipped to the chosen button.
+  // The clip's edges ride on springs; the edge facing the travel is stiffer, so the pill stretches and catches up.
+  function slideSeg(seg) {
+    let ink = null, cur = null, to = null, vel = [0, 0, 0, 0], raf = 0, last = 0, spring = null, late = 0;
+    const LEAD = [680, 45], TRAIL = [300, 27], EVEN = [460, 36]; // stiffness, damping
+    const draw = () => {
+      const w = ink.offsetWidth, h = ink.offsetHeight, pad = 2; // edges: left, top, right, bottom
+      const l = Math.max(pad, cur[0]), t = Math.max(pad, cur[1]), r = Math.min(w - pad, cur[2]), b = Math.min(h - pad, cur[3]);
+      ink.style.clipPath = `inset(${t}px ${w - r}px ${h - b}px ${l}px round 18px)`;
+    };
+    const measure = () => {
+      const b = seg.querySelector('button[aria-checked="true"]');
+      if (!b || !ink || !b.offsetWidth) return null;
+      const o = ink.getBoundingClientRect(), q = b.getBoundingClientRect();
+      return [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top];
+    };
+    const snap = () => { cancelAnimationFrame(raf); clearTimeout(late); raf = 0; vel = [0, 0, 0, 0]; if (to) { cur = to.slice(); draw(); } };
+    const step = (now) => {
+      let dt = Math.min(0.034, (now - last) / 1000); // a slow frame pauses the pill rather than making it jump
+      last = now;
+      for (; dt > 0; dt -= 0.004) {
+        const h = Math.min(dt, 0.004);
+        for (let i = 0; i < 4; i++) { vel[i] += (spring[i][0] * (to[i] - cur[i]) - spring[i][1] * vel[i]) * h; cur[i] += vel[i] * h; }
+      }
+      if (cur.every((v, i) => Math.abs(v - to[i]) < 0.2 && Math.abs(vel[i]) < 6)) { snap(); return; }
+      draw();
+      raf = requestAnimationFrame(step);
+    };
+    const go = (animate) => {
+      const next = measure();
+      ink && (ink.hidden = !next);
+      if (!next) { cur = null; return; }
+      to = next;
+      if (!cur || !animate || REDUCED || document.hidden) { snap(); return; }
+      const dx = to[0] + to[2] - cur[0] - cur[2], row = Math.abs(to[1] - cur[1]) > 4;
+      spring = row ? [EVEN, EVEN, EVEN, EVEN] : dx > 0 ? [TRAIL, EVEN, LEAD, EVEN] : [LEAD, EVEN, TRAIL, EVEN];
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+      clearTimeout(late);
+      late = setTimeout(snap, 1200); // frames can stall in a background window
+    };
+    const ro = 'ResizeObserver' in window ? new ResizeObserver(() => go(!!raf)) : null;
+    const build = () => {
+      const btns = [...seg.querySelectorAll('button')];
+      if (ink) ink.remove();
+      if (ro) { ro.disconnect(); ro.observe(seg); btns.forEach((b) => ro.observe(b)); }
+      ink = document.createElement('div');
+      ink.className = 'seg-ink';
+      ink.setAttribute('aria-hidden', 'true');
+      ink.innerHTML = btns.map((b) => `<seg-b>${b.innerHTML}</seg-b>`).join('');
+      seg.append(ink);
+      seg.classList.add('slides');
+      cur = null;
+      go(false);
+    };
+    new MutationObserver((ms) => {
+      if (ms.some((m) => m.type === 'childList' && [...m.addedNodes].some((n) => n.nodeName === 'BUTTON'))) build();
+      else if (ms.some((m) => m.type === 'attributes')) go(true);
+    }).observe(seg, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-checked'] });
+    if (seg.querySelector('button')) build();
+  }
+  document.querySelectorAll('.seg').forEach(slideSeg);
+
   function sortVal(b, k) {
     switch (k) {
       case 'name': return (b.short_name || b.id).toLowerCase();
@@ -1696,7 +1915,6 @@
       case 'hours': return +b.approx_hours || 0;
       case 'subjects': return +b.subjects || 0;
       case 'metric': return String(b.primary_metric || '').toLowerCase();
-      case 'origin': return b.data_origin || '';
       default: return 0;
     }
   }
@@ -1705,7 +1923,6 @@
     const q = S.filter.q;
     let list = S.order.map((id) => S.byId.get(id)).filter((b) => {
       if (S.filter.fields.size && !S.filter.fields.has(b.field)) return false;
-      if (S.filter.prov !== 'all' && (b.data_origin || 'synthetic') !== S.filter.prov) return false;
       if (q) {
         const hay = [b.id, b.name, b.short_name, b.field, b.subdomain, b.paradigm, b.primary_metric, b.license, b.montage, (b.suites || []).join(' ')].join(' ').toLowerCase();
         if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
@@ -1718,10 +1935,9 @@
     }
     const keys = S.suiteKeys;
     $('task-rows').innerHTML = list.map((b) => {
-      const real = b.data_origin === 'real';
       const suites = keys.map((k) => `<span class="${(S.suites[k] || []).includes(b.id) ? 'on' : ''}" title="${esc(titleCase(k))}">${esc(k.charAt(0).toUpperCase())}</span>`).join('');
       return `<tr data-id="${esc(b.id)}" tabindex="0" class="${b.id === S.picked ? 'active' : ''}">
-        <td><div class="tn"><i style="background:${fieldColor(b.field)}"></i><b>${esc(b.short_name)}</b><code>${esc(b.id)}</code></div></td>
+        <td><div class="tn"><i style="background:${fieldVar(b.field)}"></i><b>${esc(b.short_name)}</b><code>${esc(b.id)}</code></div></td>
         <td>${esc(b.subdomain)}</td>
         <td class="num">${esc(b.channels)}</td>
         <td class="mono-s">${esc(b.horizon_label)}</td>
@@ -1729,17 +1945,11 @@
         <td class="num">${esc(fmtFull(+b.subjects || 0))}</td>
         <td class="metric" title="${esc(b.primary_metric)}">${esc(b.primary_metric)}</td>
         <td><span class="suites">${suites}</span></td>
-        <td><span class="tag ${real ? 'real' : 'synth'}">${real ? 'REAL' : 'SYNTH'}</span></td>
         <td><a class="doc link-arrow" href="${docUrl(b.id)}" target="_blank" rel="noopener" aria-label="Task card for ${esc(b.short_name)}">card</a></td>
       </tr>`;
     }).join('');
     $('task-empty').hidden = list.length > 0;
     $('task-count').textContent = `${list.length} / ${S.order.length}`;
-  }
-
-  function fillFooter() {
-    const p = $('foot-policy');
-    if (p && S.data.license_policy) p.textContent = S.data.license_policy;
   }
 
   // ═════════════════════════ LEADERBOARD (§05) ═════════════════════════
@@ -1840,10 +2050,10 @@
     bindSeg('lb-x', 'x', (v) => { LB.x = v; renderPareto(true); });
 
     // legend
-    const fams = uniq(LB.models.map((m) => m.model_family));
-    $('lb-legend').innerHTML = fams.map((f) => `<span>${glyphSvg(f)}${esc(f)}</span>`).join('') + '<span class="lb-leg-note">pigments = fields only</span>';
+    renderLegend();
 
     buildMatrix();
+    buildRadar();
     bindScaling();
 
     // table interactions
@@ -1867,7 +2077,7 @@
     });
     rows.addEventListener('mouseover', (e) => {
       const tr = e.target.closest('tr[data-id]');
-      lbHover(tr ? tr.dataset.id : null, false);
+      lbHover(tr && !TOUCH ? tr.dataset.id : null, false);
     });
     rows.addEventListener('mouseleave', () => lbHover(null, false));
 
@@ -1876,7 +2086,9 @@
       const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { renderPareto(false); renderScaling(); }); });
       ro.observe($('pareto-wrap'));
       ro.observe($('scaling-wrap'));
-    } else window.addEventListener('resize', () => { renderPareto(false); renderScaling(); });
+      let rdW = 0; // width only: the chart sets its own height
+      new ResizeObserver(() => { const w = $('radar-wrap').clientWidth; if (w !== rdW) { rdW = w; requestAnimationFrame(() => renderRadar(false)); } }).observe($('radar-wrap'));
+    } else window.addEventListener('resize', () => { renderPareto(false); renderScaling(); renderRadar(false); });
 
     const notes = Array.isArray(data.protocol_notes) ? data.protocol_notes : [];
     $('lb-notes').innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join('');
@@ -1884,8 +2096,11 @@
     lbUpdate(false);
   }
 
-  const trackLabel = () => (LB_TRACKS.find(([k]) => k === LB.track) || [0, LB.track])[1];
-  const scopeLabel = () => (LB.scope === 'all' ? 'all tasks' : 'clean-core (zero known pretraining overlap)');
+  function renderLegend() {
+    const fams = uniq(LB.models.map((m) => m.model_family));
+    $('lb-legend').innerHTML = fams.map((f) => `<span>${glyphSvg(f)}${esc(f)}</span>`).join('') + '<span class="lb-leg-note">pigments = fields only</span>';
+  }
+
   function lbScore(m) {
     const t = m.tracks && m.tracks[LB.track];
     const s = t && t[LB.scope];
@@ -1899,8 +2114,7 @@
     renderScaling();
     renderLbTable();
     renderMatrix();
-    const nIncomplete = LB.models.filter((m) => { const s = lbScore(m); return LB.scope === 'all' && s && s.n < fullN(); });
-    $('lb-cap').innerHTML = `<span class="fig">Table 1 —</span> ${esc(trackLabel())}, ${esc(scopeLabel())}. Score: mean over tasks ×100 (dot) with 95% CI (line). p: paired Wilcoxon against REVE-Large over shared tasks.${LB.scope === 'clean_core' ? ' Clean-core task counts differ per model (n shown).' : ''}${nIncomplete.length ? ` † scored on fewer than ${fullN()} tasks (run pending).` : ''}`;
+    renderRadar(animate);
   }
 
   function lbHover(id, fromPlot) {
@@ -1911,6 +2125,7 @@
   }
   function lbSelect(id) {
     LB.sel = LB.sel === id ? null : id;
+    if (LB.sel) pickRadar('a', LB.sel); // a model picked anywhere in the section is the one profiled
     if ($('pareto-wrap').clientWidth < 560) renderPareto(false); else applyLbHighlight();
   }
   function applyLbHighlight() {
@@ -1961,7 +2176,7 @@
     const svgEl = $('pareto');
     const wrap = $('pareto-wrap');
     const W = Math.max(300, wrap.clientWidth);
-    const H = Math.round(clamp(W * 0.625, 280, 560));
+    const H = Math.round(W < 480 ? clamp(W * 0.9, 280, 380) : clamp(W * 0.625, 280, 560));
     svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const xd = LB_X.find((x) => x.k === LB.x) || LB_X[0];
     const m = { l: 46, r: 18, t: 22, b: 44 };
@@ -2082,7 +2297,7 @@
       g.setAttribute('role', 'button');
       g.setAttribute('aria-label', `${p.m.model_name}: ${p.y.toFixed(1)}`);
       g.innerHTML = `<line class="wh" x1="0" x2="0"/><line class="cap c1" x1="-4" x2="4"/><line class="cap c2" x1="-4" x2="4"/>
-        <circle class="halo" r="${R + 3}"/><circle class="sel-ring" r="${R + 4.5}"/><g class="gly">${glyph(p.m.model_family, R)}</g><circle class="hit" r="${R + 6}"/>`;
+        <circle class="halo" r="${R + 3}"/><circle class="sel-ring" r="${R + 4.5}"/><g class="gly">${glyph(p.m.model_family, R)}</g><circle class="hit" r="${R + (TOUCH ? 10 : 6)}"/>`;
       g.addEventListener('pointerenter', (e) => { lbHover(p.id, true); showLbTip(p, xd, e); });
       g.addEventListener('pointermove', (e) => moveLbTip(e));
       g.addEventListener('pointerleave', () => { lbHover(null, true); hideLbTip(); });
@@ -2168,7 +2383,6 @@
       LB.to = setTimeout(() => { if (!done) { cancelAnimationFrame(LB.anim); finish(); } }, 900);
     } else finish();
     applyLbHighlight();
-    $('pareto-cap').innerHTML = `<span class="fig">Fig. 3 —</span> Accuracy vs. cost, ${esc(trackLabel())}, ${esc(scopeLabel())}. Dashed: Pareto frontier. Whiskers: 95% CI over tasks.`;
   }
 
   function showLbTip(p, xd, e) {
@@ -2244,8 +2458,6 @@
     svgEl.innerHTML = out;
     LB.scale = { W, x0: m.l, x1: m.l + pw, panelH, lines };
     highlightScaling();
-    const gpus = uniq(models.map((mm) => mm.systems.gpu_name).filter(Boolean));
-    $('scaling-cap').innerHTML = `<span class="fig">Fig. 4 —</span> Cost vs. montage density (Batch-1${gpus.length ? `, ${esc(gpus.join(' / '))}` : ''}). Hover to identify a model, click to keep it highlighted.`;
   }
 
   // Highlighting only toggles classes: rebuilding the SVG here would pull the line out from under the pointer.
@@ -2295,6 +2507,126 @@
     svgEl.addEventListener('click', (e) => lbSelect(pickScaling(e)));
   }
 
+  // ── Radar: two models across the sub-domains ──
+  const RD = { a: null, b: null, axes: [], cur: null, hover: -1, raf: 0 };
+  function buildRadar() {
+    const groups = new Map(); // atlas order, so neighbouring spokes share a field
+    S.order.forEach((id) => {
+      const b = S.byId.get(id);
+      const k = `${b.field}|${b.subdomain}`;
+      if (!groups.has(k)) groups.set(k, { name: b.subdomain, field: b.field, ids: [] });
+      groups.get(k).ids.push(id);
+    });
+    RD.axes = [...groups.values()];
+    const top = LB.models.slice().sort((x, y) => (lbScore(y) || { mean: -1 }).mean - (lbScore(x) || { mean: -1 }).mean);
+    RD.a = (top.find((m) => m.model_id === 'peeg_v94_omni_314m') || top[0]).model_id; // opens on v9.4-Omni (Large) vs REVE-Large
+    RD.b = (top.find((m) => m.model_id === REF_ID && m.model_id !== RD.a) || top[1] || top[0]).model_id;
+    const opts = top.map((m) => `<option value="${esc(m.model_id)}">${esc(m.model_name)}</option>`).join('');
+    ['a', 'b'].forEach((k) => {
+      const sel = $(`rd-${k}`);
+      sel.innerHTML = opts;
+      dropdown(sel);
+      sel.addEventListener('change', () => pickRadar(k, sel.value));
+    });
+    const svgEl = $('radar');
+    svgEl.addEventListener('pointermove', (e) => {
+      const r = svgEl.getBoundingClientRect();
+      const x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+      hoverRadar(Math.round(((Math.atan2(x, -y) + TAU) % TAU) / (TAU / RD.axes.length)) % RD.axes.length);
+    });
+    svgEl.addEventListener('pointerleave', () => hoverRadar(-1));
+    $('rd-rows').addEventListener('mouseover', (e) => { const tr = e.target.closest('tr'); hoverRadar(tr ? +tr.dataset.i : -1); });
+    $('rd-rows').addEventListener('mouseleave', () => hoverRadar(-1));
+  }
+  function pickRadar(k, id) {
+    const o = k === 'a' ? 'b' : 'a';
+    if (RD[k] === id) return;
+    if (RD[o] === id) RD[o] = RD[k]; // picking the other one swaps them
+    RD[k] = id;
+    renderRadar(true);
+  }
+  function hoverRadar(i) {
+    if (RD.hover === i) return;
+    RD.hover = i;
+    $('radar').classList.toggle('has-hover', i >= 0);
+    document.querySelectorAll('#radar [data-i], #rd-rows tr').forEach((el) => el.classList.toggle('on', +el.dataset.i === i));
+  }
+  function renderRadar(animate) {
+    if (!LB.built) return;
+    cancelAnimationFrame(RD.raf);
+    const byId = (id) => LB.models.find((m) => m.model_id === id);
+    const A = byId(RD.a), B = byId(RD.b);
+    $('rd-a').value = RD.a; $('rd-b').value = RD.b;
+    syncDropdown($('rd-a')); syncDropdown($('rd-b'));
+    // Clean-Core: only tasks that are clean for both, so the two shapes always cover the same tasks
+    const ok = (m, id) => { const z = m.per_task && m.per_task[id]; return !!(z && z[LB.track] && z[LB.track].mean != null && (LB.scope === 'all' || z.overlap === 'none_known')); };
+    const vals = RD.axes.map((ax) => {
+      const ids = ax.ids.filter((id) => ok(A, id) && ok(B, id));
+      const mean = (m) => (ids.length ? (100 * ids.reduce((t, id) => t + m.per_task[id][LB.track].mean, 0)) / ids.length : null);
+      return { a: mean(A), b: mean(B) };
+    });
+
+    // scores beside the chart
+    $('rd-ha').textContent = A.model_name; $('rd-hb').textContent = B.model_name;
+    const cell = (v, o) => (v == null ? '<td class="none">–</td>' : `<td class="${+v.toFixed(1) >= +o.toFixed(1) ? 'best' : ''}">${v.toFixed(1)}</td>`);
+    $('rd-rows').innerHTML = RD.axes.map((ax, i) => `<tr data-i="${i}"${vals[i].a == null ? ' title="No task here is free of known pretraining overlap for both models"' : ''}><th scope="row"><i style="background:${fieldVar(ax.field)}"></i>${esc(ax.name)}</th>${cell(vals[i].a, vals[i].b)}${cell(vals[i].b, vals[i].a)}</tr>`).join('');
+
+    // chart
+    const svgEl = $('radar');
+    const W = Math.max(280, $('radar-wrap').clientWidth);
+    const small = W < 480;
+    const R = Math.max(70, Math.min(W / 2 - (small ? 84 : 130), 205));
+    const H = Math.round(2 * R + (small ? 92 : 104));
+    const n = RD.axes.length, step = TAU / n;
+    const P = (i, v) => { const r = (R * v) / 100, t = i * step; return [r * Math.sin(t), -r * Math.cos(t)]; };
+    const xy = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+    svgEl.setAttribute('viewBox', `${-W / 2} ${-H / 2} ${W} ${H}`);
+    let out = '';
+    [25, 50, 75, 100].forEach((v) => { out += `<polygon class="ring${v === 100 ? ' rim' : ''}" points="${RD.axes.map((_, i) => xy(P(i, v))).join(' ')}"/>`; });
+    RD.axes.forEach((ax, i) => {
+      const e = P(i, 100);
+      out += `<line class="spoke" data-i="${i}" x1="0" y1="0" x2="${e[0].toFixed(1)}" y2="${e[1].toFixed(1)}"/>`;
+      // a short run of the field's colour along the rim ties each spoke to the atlas
+      const t0 = (i - 0.42) * step, t1 = (i + 0.42) * step, r = R + 7;
+      out += `<path class="fld" style="stroke:${fieldVar(ax.field)}" d="M${(r * Math.sin(t0)).toFixed(1)} ${(-r * Math.cos(t0)).toFixed(1)}A${r} ${r} 0 0 1 ${(r * Math.sin(t1)).toFixed(1)} ${(-r * Math.cos(t1)).toFixed(1)}"/>`;
+      const s = Math.sin(i * step), c = -Math.cos(i * step), words = ax.name.split(' ');
+      let lines = [ax.name];
+      if (words.length > 1) {
+        let best = Infinity;
+        for (let k = 1; k < words.length; k++) {
+          const l = [words.slice(0, k).join(' '), words.slice(k).join(' ')], m = Math.max(l[0].length, l[1].length);
+          if (m < best) { best = m; lines = l; }
+        }
+      }
+      const lh = small ? 11.5 : 13.5, lx = (R + 17) * s, ly = (R + 17) * c + (c * lh * (lines.length - 1)) / 2;
+      out += `<text class="ax${vals[i].a == null ? ' off' : ''}" data-i="${i}" text-anchor="${Math.abs(s) < 0.15 ? 'middle' : s > 0 ? 'start' : 'end'}" font-size="${small ? 9.5 : 11.5}">${lines.map((l, k) => `<tspan x="${lx.toFixed(1)}" y="${(ly + (k - (lines.length - 1) / 2) * lh).toFixed(1)}" dominant-baseline="central">${esc(l)}</tspan>`).join('')}</text>`;
+    });
+    out += '<g class="sb"></g><g class="sa"></g>';
+    [25, 50, 75, 100].forEach((v) => { out += `<text class="tl" x="4" y="${(-(R * v) / 100).toFixed(1)}" dominant-baseline="central">${v}</text>`; });
+    svgEl.innerHTML = out;
+
+    const draw = (vs) => ['b', 'a'].forEach((k) => {
+      const full = vs.every((v) => v[k] != null);
+      let d = '';
+      if (full) d = `<path class="shape" d="M${vs.map((v, i) => xy(P(i, v[k]))).join('L')}Z"/>`;
+      else vs.forEach((v, i) => { const j = (i + 1) % n; if (v[k] != null && vs[j][k] != null) d += `<path class="shape open" d="M${xy(P(i, v[k]))}L${xy(P(j, vs[j][k]))}"/>`; }); // a gap where nothing is comparable
+      d += vs.map((v, i) => { if (v[k] == null) return ''; const p = P(i, v[k]); return `<circle data-i="${i}" class="${i === RD.hover ? 'on' : ''}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${small ? 2.2 : 2.8}"/>`; }).join('');
+      svgEl.querySelector(`.s${k}`).innerHTML = d;
+    });
+    const from = RD.cur;
+    RD.cur = vals;
+    const hov = RD.hover; RD.hover = -2; hoverRadar(hov);
+    if (!animate || REDUCED || !from) { draw(vals); return; }
+    const t0 = performance.now();
+    const tick = (now) => {
+      const t = clamp((now - t0) / 380, 0, 1), e = ease(t);
+      RD.cur = vals.map((v, i) => { const f = from[i]; const mixv = (k) => (v[k] == null ? null : f[k] == null ? v[k] : lerp(f[k], v[k], e)); return { a: mixv('a'), b: mixv('b') }; });
+      draw(RD.cur);
+      if (t < 1) RD.raf = requestAnimationFrame(tick);
+    };
+    tick(t0);
+  }
+
   // ── Table 2: model × benchmark ──
   const mxKeys = () => ['lite', 'open', 'clinical', 'full'].filter((k) => S.suites[k]);
   function buildMatrix() {
@@ -2325,7 +2657,7 @@
     });
     rows.addEventListener('mouseover', (e) => {
       const tr = e.target.closest('tr[data-id]');
-      lbHover(tr ? tr.dataset.id : null, false);
+      lbHover(tr && !TOUCH ? tr.dataset.id : null, false);
       const td = e.target.closest('td[data-task]');
       if (!td) { tip.hidden = true; return; }
       const mm = LB.models.find((x) => x.model_id === tr.dataset.id);
@@ -2340,6 +2672,7 @@
       tip.style.top = `${c.top - box.top + 8}px`;
     });
     rows.addEventListener('mouseleave', () => { tip.hidden = true; lbHover(null, false); });
+    rows.closest('.table-wrap').addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
   }
   const mxMetric = (id) => String((LB.data.tasks[id] || {}).primary_metric || '').replace(/_/g, ' ');
 
@@ -2381,7 +2714,6 @@
       const bg = c.b ? ` style="background:${alpha(fieldColor(c.b.field), (0.4 * k * k).toFixed(3))}"` : '';
       return `<td class="${cls}${v >= c.hi - 1e-9 ? ' best' : ''}"${c.b ? ` data-task="${esc(c.b.id)}"` : ''}${bg}>${v.toFixed(1)}</td>`;
     }).join('')}</tr>`).join('');
-    $('mx-cap').innerHTML = `<span class="fig">Table 2 —</span> ${esc(trackLabel())}, ${esc(scopeLabel())}. Score ×100 per benchmark. Darker cells are closer to the best model on that benchmark; the best is in bold. Click a column to sort.${clean ? ' A dash marks known pretraining overlap; suite means skip those tasks, so they cover different tasks per model.' : ''}`;
     applyLbHighlight();
   }
 
@@ -2427,8 +2759,8 @@
     $('lb-head').innerHTML = `
       <th scope="col" class="num sticky-1">#</th>
       <th scope="col" data-sort="name" class="sticky-2">Model${arrow('name')}</th>
-      <th scope="col" data-sort="mean" class="ci-h">Score · 95% CI${arrow('mean')}<span class="ci-ticks">${dTicks.map((t) => `<i style="left:${pos(t).toFixed(1)}%">${t}</i>`).join('')}</span></th>
-      <th scope="col" data-sort="mean" class="sc-h">Mean</th>
+      <th scope="col" data-sort="mean" class="ci-h" title="Mean over tasks ×100 (dot) with 95% CI (line)">Score · 95% CI${arrow('mean')}<span class="ci-ticks">${dTicks.map((t) => `<i style="left:${pos(t).toFixed(1)}%">${t}</i>`).join('')}</span></th>
+      <th scope="col" data-sort="mean" class="sc-h">Mean<span class="sm">${arrow('mean')}</span></th>
       <th scope="col" data-sort="p" class="num" title="Paired Wilcoxon against REVE-Large">p vs REVE-L${arrow('p')}</th>
       <th scope="col">Fields</th>
       <th scope="col" data-sort="params" class="num">Params (M)${arrow('params')}</th>
@@ -2439,9 +2771,9 @@
       const mm = r.m;
       const isRef = mm.model_id === REF_ID;
       const partial = r.sc && LB.scope === 'all' && r.sc.n < N;
-      const nChip = r.sc && (partial ? `<span class="chip-n">†${r.sc.n}/${N}</span>` : LB.scope === 'clean_core' ? `<span class="chip-n plain">n=${r.sc.n}</span>` : '');
+      const nChip = r.sc && (partial ? `<span class="chip-n" title="Scored on fewer tasks, run pending">†${r.sc.n}/${N}</span>` : LB.scope === 'clean_core' ? `<span class="chip-n plain">n=${r.sc.n}</span>` : '');
       const ci = r.sc ? `<div class="ci${partial ? ' partial' : ''}"><span class="ci-bar" style="left:${pos(r.sc.lo).toFixed(2)}%;width:${(pos(r.sc.hi) - pos(r.sc.lo)).toFixed(2)}%"></span><span class="ci-mean" style="left:${pos(r.sc.mean).toFixed(2)}%"></span></div>` : '—';
-      const scTxt = r.sc ? `<span class="ci-num"><b>${r.sc.mean.toFixed(1)}</b><small>${r.sc.lo.toFixed(1)}–${r.sc.hi.toFixed(1)}</small></span>${nChip ? `<br>${nChip}` : ''}` : '—';
+      const scTxt = r.sc ? `<span class="ci-num"><b>${r.sc.mean.toFixed(1)}</b><small>${r.sc.lo.toFixed(1)}–${r.sc.hi.toFixed(1)}</small></span>${nChip ? `<br>${nChip}` : ''}<div class="sm" aria-hidden="true">${ci}</div>` : '—';
       const fb = fieldsOrder.map((f) => {
         const z = mm.fields && mm.fields[LB.track] && mm.fields[LB.track][f];
         if (!z) return '<i class="fb none"></i>';
@@ -2528,6 +2860,7 @@
     let onScreen = true;
     const start = () => { if (running || REDUCED || !onScreen || document.hidden) return; running = true; raf = requestAnimationFrame(frame); };
     const stop = () => { running = false; cancelAnimationFrame(raf); };
+    redrawHero = () => { if (!running) draw(1); }; // the running loop picks the new colour up by itself
     resize();
     window.addEventListener('resize', () => { resize(); });
     if (REDUCED) { draw(1); return; }
