@@ -78,7 +78,6 @@ html[data-copy="trim"] #focus[data-root] .focus-summary,
 html[data-copy="trim"] .kpi:nth-child(2),
 html[data-copy="trim"] #signals .sec-sub,
 html[data-copy="trim"] #tasks .sec-sub,
-html[data-copy="trim"] .lb-leg-note,
 html[data-copy="trim"] #psd-src,
 html[data-copy="trim"] .sec-num { display: none; }
 html[data-copy="trim"] .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); }

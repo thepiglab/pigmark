@@ -533,14 +533,15 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .t-empty { margin: 0; padding: 28px; text-align: center; color: var(--ink-3); font-family: var(--font-serif); font-style: italic; }
 
 /* ───────────────────────── §05 Leaderboard ───────────────────────── */
-.lb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
-.lb-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 16px 0 0; padding: 10px 0; border-top: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); letter-spacing: 0.02em; }
+.lb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 14px; min-width: 0; }
+#lb-sub { display: none; }
+.lb-empty #lb-sub { display: block; }
+.lb-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 26px; margin: -4px 0 0; font-size: 13px; color: var(--ink-2); }
 .lb-legend span { display: inline-flex; align-items: center; gap: 7px; }
-.lb-legend .lb-leg-note { margin-left: auto; color: var(--ink-4); }
 .gl { flex: none; overflow: visible; }
 .ours { fill: var(--ours); stroke: var(--ours-edge); stroke-width: 1; }
 .hole { fill: var(--plot-bg); stroke: var(--ours-edge); stroke-width: 0.75; }
-.lb-grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 28px; margin-top: 26px; align-items: start; }
+.lb-grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 28px; align-items: start; }
 .lb-fig { margin: 0; min-width: 0; }
 .lb-xbar { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 10px; }
 .lb-xbar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -587,7 +588,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-tip .gl circle, .lb-tip .gl rect, .lb-tip .gl path { stroke: var(--surface); }
 .lb-tip .gl circle[fill="#17150F"], .lb-tip .gl rect { fill: var(--surface); }
 
-.lb-table-wrap { margin-top: 44px; --ci-w: 216px; }
+.lb-table-wrap { margin-top: 30px; --ci-w: 216px; }
 @media (max-width: 1279px) { .lb-table-wrap { --ci-w: 200px; } }
 .lbtable { table-layout: fixed; width: 100%; min-width: 1200px; }
 .lbtable col.c-rk { width: 38px; }
@@ -686,7 +687,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
   .lb-xbar-ghost { display: none; }
 }
 @media (max-width: 760px) {
-  .lb-legend .lb-leg-note { margin-left: 0; }
+  .lb-fig4 { order: 1; } /* the key stays next to the chart it explains */
   .lb-bar .seg { max-width: 100%; overflow-x: auto; }
 }
 
@@ -789,11 +790,11 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .seg :is(button, seg-b) { height: 36px; }
   .seg-sm :is(button, seg-b) { height: 34px; padding: 0 11px; }
   .seg :is(button, seg-b) { flex: 1 0 auto; justify-content: center; }
-  .toolbar .ctl:first-child, .lb-bar .ctl:first-child, .lb-xbar { flex-direction: column; align-items: flex-start; gap: 7px; width: 100%; }
-  .toolbar .seg, .lb-bar .ctl:first-child .seg, .lb-xbar .seg { width: 100%; }
+  .toolbar .ctl:first-child, .lb-xbar { flex-direction: column; align-items: flex-start; gap: 7px; width: 100%; }
+  .toolbar .seg, .lb-bar, .lb-bar .seg, .lb-xbar .seg { width: 100%; }
   .seg .l-w { display: none; } /* short names, so every option fits on one row */
   .seg .l-n { display: inline; }
-  .lb-bar .ctl:first-child .seg :is(button, seg-b), .lb-xbar .seg :is(button, seg-b) { padding: 0 6px; }
+  .lb-bar .seg :is(button, seg-b), .lb-xbar .seg :is(button, seg-b) { padding: 0 6px; }
   .select select { height: 40px; font-size: 16px; } /* under 16px, iOS zooms the page on focus */
   .search { flex: 1 1 100%; min-width: 0; height: 42px; }
   .search input { font-size: 16px; }
@@ -835,8 +836,9 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .ttable:not(.lbtable, .mxtable) :is(th, td):first-child { position: sticky; left: 0; z-index: 1; padding-left: 0; box-shadow: 1px 0 0 var(--rule-3); }
   .ttable:not(.lbtable, .mxtable) td:first-child { background: inherit; }
 
-  .lb-legend { font-size: 11.5px; }
-  .lb-grid { gap: 20px; margin-top: 20px; }
+  .lb-bar { margin-top: 8px; }
+  .lb-legend { justify-content: flex-start; gap: 6px 18px; margin: 0; }
+  .lb-grid { gap: 20px; }
   .lb-table-wrap { margin-top: 32px; --ci-w: 106px; }
   /* scores next to the names: the interval moves under the number, its own column goes */
   .sm { display: block; }
@@ -870,6 +872,7 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .foot-links { flex-wrap: wrap; gap: 0 20px; font-size: 12px; }
 }
 @media (max-width: 370px) { .seg :is(button, seg-b), .seg-sm :is(button, seg-b) { padding: 0 9px; gap: 5px; } }
+@media (max-width: 900px) { #lb-track .l-w { display: none; } #lb-track .l-n { display: inline; } } /* room for the title beside it */
 @media (min-width: 761px) and (pointer: coarse) { /* tablets, and phones held sideways */
   .seg :is(button, seg-b), .seg-sm :is(button, seg-b), .chips button { height: 34px; }
   .tg-b button, .crumbs button { padding-top: 6px; padding-bottom: 6px; }

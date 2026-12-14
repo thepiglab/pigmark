@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=1797288131" />
-  <link rel="stylesheet" href="./themes.css?v=1797288131" />
+  <link rel="stylesheet" href="./styles.css?v=1797288394" />
+  <link rel="stylesheet" href="./themes.css?v=1797288394" />
   <script>
     // a returning visitor's light/dark choice, before first paint
     try { if (localStorage.getItem('pigmark-mode') === 'dark') Object.assign(document.documentElement.dataset, { mode: 'dark', palette: 'soil' }); } catch (e) {}
@@ -259,20 +259,12 @@
         <header class="sec-head">
           <span class="sec-num">§05</span>
           <h2 id="lb-h">Leaderboard</h2>
+          <div class="lb-bar">
+            <div class="seg seg-sm" id="lb-track" role="radiogroup" aria-label="Track"></div>
+            <div class="seg seg-sm" id="lb-scope" role="radiogroup" aria-label="Tasks counted"></div>
+          </div>
           <p class="sec-sub" id="lb-sub"></p>
         </header>
-
-        <div class="lb-bar">
-          <div class="ctl">
-            <span class="ctl-label" id="lb-track-label">Track</span>
-            <div class="seg seg-sm" id="lb-track" role="radiogroup" aria-labelledby="lb-track-label"></div>
-          </div>
-          <div class="ctl">
-            <span class="ctl-label" id="lb-scope-label">Scope</span>
-            <div class="seg seg-sm" id="lb-scope" role="radiogroup" aria-labelledby="lb-scope-label"></div>
-          </div>
-        </div>
-        <p class="lb-legend" id="lb-legend" aria-label="Model family markers"></p>
 
         <div class="lb-grid">
           <figure class="lb-fig lb-fig3">
@@ -295,6 +287,7 @@
               </div>
             </div>
           </figure>
+          <p class="lb-legend" id="lb-legend" aria-label="Model family markers"></p>
         </div>
 
         <div class="table-wrap lb-table-wrap">
@@ -354,7 +347,7 @@
     </div>
   </footer>
 
-  <script src="./theme.js?v=1797288131" defer></script>
-  <script src="./app.js?v=1797288131" defer></script>
+  <script src="./theme.js?v=1797288394" defer></script>
+  <script src="./app.js?v=1797288394" defer></script>
 </body>
 </html>

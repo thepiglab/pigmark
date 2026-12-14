@@ -2093,12 +2093,6 @@
     LB.data = data;
     LB.models = data.models;
     const m0 = LB.models[0];
-    const anyTask = m0.per_task && Object.values(m0.per_task)[0];
-    const anyTrack = anyTask && Object.values(anyTask).find((v) => v && Array.isArray(v.folds));
-    const folds = anyTrack ? anyTrack.folds.length : 5;
-    const gpus = uniq(LB.models.map((m) => m.systems && m.systems.gpu_name).filter(Boolean));
-    const nTasks = data.n_tasks_completed || Object.keys(data.tasks || {}).length;
-    $('lb-sub').textContent = `${LB.models.length} models · ${nTasks} tasks · ${folds} folds · subject-disjoint${gpus.length ? ` · ${gpus.join(' / ')}` : ''}`;
 
     // controls
     const segHtml = (items, cur, attr) => items.map(([k, l, sh]) => `<button type="button" role="radio" data-${attr}="${esc(k)}" data-tip="${esc(LB_TIPS[k] || '')}" aria-checked="${k === cur}">${sh ? `<span class="l-w">${esc(l)}</span><span class="l-n">${esc(sh)}</span>` : esc(l)}</button>`).join('');
@@ -2171,7 +2165,7 @@
 
   function renderLegend() {
     const fams = uniq(LB.models.map((m) => m.model_family));
-    $('lb-legend').innerHTML = fams.map((f) => `<span>${glyphSvg(f)}${esc(f)}</span>`).join('') + '<span class="lb-leg-note">pigments = fields only</span>';
+    $('lb-legend').innerHTML = fams.map((f) => `<span>${glyphSvg(f)}${esc(f)}</span>`).join('');
   }
 
   function lbScore(m) {
