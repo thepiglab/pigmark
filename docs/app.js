@@ -1992,8 +1992,14 @@
     return p < 0.01 ? p.toFixed(3) : p.toFixed(2);
   };
 
+  const isOurs = (family) => /^pEEG/.test(family || ''); // the lab's own models are drawn in pink
+
   function glyph(family, r, extra = '', colOverride = null) {
     const shape = FAMILY_SHAPE[family] || 'cross';
+    if (isOurs(family)) {
+      if (shape === 'diamond') { const d = r * 1.22; return `<path class="ours" d="M0 ${-d}L${d} 0L0 ${d}L${-d} 0Z" ${extra}/>`; }
+      return `<circle class="ours" r="${r}" ${extra}/>${shape === 'ring' ? `<circle class="hole" r="${r * 0.45}"/>` : ''}`;
+    }
     const stone = shape === 'triangle';
     const col = colOverride || (stone ? T.ink3 : T.ink);
     const sw = 1.5;
@@ -2191,7 +2197,7 @@
       const off = xv == null || !isFinite(xv) || (xd.log && xv <= 0);
       if (off && mm.model_id !== BASE_ID) return null;
       return { id: mm.model_id, m: mm, x: xv, y: sc.mean, lo: sc.lo, hi: sc.hi, n: sc.n, off }; // off: no place on this axis (0 params on a log scale)
-    }).filter(Boolean);
+    }).filter(Boolean).sort((a, b) => isOurs(a.m.model_family) - isOurs(b.m.model_family)); // ours drawn on top
     const onAxis = pts.filter((p) => !p.off);
     const base = pts.find((p) => p.off) || null; // set only where the baseline is drawn as a line
     const slide = !!(base && LB.basePos); // the line is already up: move it, rather than draw it in again
@@ -2332,7 +2338,7 @@
       g.setAttribute('role', 'button');
       g.setAttribute('aria-label', `${p.m.model_name}: ${p.y.toFixed(1)}`);
       g.innerHTML = `<line class="wh" x1="0" x2="0"/><line class="cap c1" x1="-4" x2="4"/><line class="cap c2" x1="-4" x2="4"/>
-        <circle class="halo" r="${R + 3}"/><circle class="sel-ring" r="${R + 4.5}"/><g class="gly">${glyph(p.m.model_family, R)}</g><circle class="hit" r="${R + (TOUCH ? 10 : 6)}"/>`;
+        <circle class="halo" r="${R + 3}"/><circle class="sel-ring" r="${R + 4.5}"/><g class="gly">${glyph(p.m.model_family, isOurs(p.m.model_family) ? R + 0.75 : R)}</g><circle class="hit" r="${R + (TOUCH ? 10 : 6)}"/>`;
       g.addEventListener('pointerenter', (e) => { lbHover(p.id, true); showLbTip(p, xd, e); });
       g.addEventListener('pointermove', (e) => moveLbTip(e));
       g.addEventListener('pointerleave', () => { lbHover(null, true); hideLbTip(); });
@@ -2341,7 +2347,7 @@
       gPts.appendChild(g);
       const l = lblMap.get(p.id);
       const t = document.createElementNS(SVGNS, 'text');
-      t.setAttribute('class', `pt-lbl${p.id === BASE_ID ? ' is-base' : ''}${l.show ? '' : ' off'}`);
+      t.setAttribute('class', `pt-lbl${p.id === BASE_ID ? ' is-base' : isOurs(p.m.model_family) ? ' is-ours' : ''}${l.show ? '' : ' off'}`);
       t.dataset.id = p.id;
       t.setAttribute('text-anchor', l.anchor);
       t.setAttribute('dominant-baseline', 'central');
@@ -2492,7 +2498,7 @@
         const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
         const marks = (cls, draw) => `<g class="${cls}">${pts.map((p) => `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)})">${draw}</g>`).join('')}</g>`;
         const lp = pts[pts.length - 1];
-        out += `<g class="sc-line${stone ? ' stone' : ''}" data-id="${esc(mm.model_id)}"><path d="${d}"/>${marks('m-off', glyph(mm.model_family, 1.9, '', stone ? T.ink3 : T.ink4))}${marks('m-on', glyph(mm.model_family, 3.6))}<text x="${lp[0] - 6}" y="${Math.max(P.top + 12, lp[1] - 9).toFixed(1)}" text-anchor="end" class="sc-lbl">${esc(mm.model_name)}</text></g>`;
+        out += `<g class="sc-line${stone ? ' stone' : ''}${isOurs(mm.model_family) ? ' is-ours' : ''}" data-id="${esc(mm.model_id)}"><path d="${d}"/>${marks('m-off', glyph(mm.model_family, 1.9, '', stone ? T.ink3 : T.ink4))}${marks('m-on', glyph(mm.model_family, 3.6))}<text x="${lp[0] - 6}" y="${Math.max(P.top + 12, lp[1] - 9).toFixed(1)}" text-anchor="end" class="sc-lbl">${esc(mm.model_name)}</text></g>`;
       });
     });
     const bl = (b) => String(b).replace(/ch$/, '').replace('-', '–');
@@ -2815,7 +2821,7 @@
       const isRef = mm.model_id === REF_ID;
       const partial = r.sc && LB.scope === 'all' && r.sc.n < N;
       const nChip = r.sc && (partial ? `<span class="chip-n" title="Scored on fewer tasks, run pending">†${r.sc.n}/${N}</span>` : LB.scope === 'clean_core' ? `<span class="chip-n plain">n=${r.sc.n}</span>` : '');
-      const ci = r.sc ? `<div class="ci${partial ? ' partial' : ''}"><span class="ci-bar" style="left:${pos(r.sc.lo).toFixed(2)}%;width:${(pos(r.sc.hi) - pos(r.sc.lo)).toFixed(2)}%"></span><span class="ci-mean" style="left:${pos(r.sc.mean).toFixed(2)}%"></span></div>` : '—';
+      const ci = r.sc ? `<div class="ci${partial ? ' partial' : ''}${isOurs(mm.model_family) ? ' is-ours' : mm.model_id === BASE_ID ? ' is-base' : ''}"><span class="ci-bar" style="left:${pos(r.sc.lo).toFixed(2)}%;width:${(pos(r.sc.hi) - pos(r.sc.lo)).toFixed(2)}%"></span><span class="ci-mean" style="left:${pos(r.sc.mean).toFixed(2)}%"></span></div>` : '—';
       const scTxt = r.sc ? `<span class="ci-num"><b>${r.sc.mean.toFixed(1)}</b><small>${r.sc.lo.toFixed(1)}–${r.sc.hi.toFixed(1)}</small></span>${nChip ? `<br>${nChip}` : ''}<div class="sm" aria-hidden="true">${ci}</div>` : '—';
       const fb = fieldsOrder.map((f) => {
         const z = mm.fields && mm.fields[LB.track] && mm.fields[LB.track][f];

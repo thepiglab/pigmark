@@ -53,6 +53,8 @@
   --wrap: 1320px;
   --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
   --fc: var(--ink);
+  --ours: #EC5486; /* the lab's own models */
+  --ours-edge: var(--ink);
 }
 
 *,
@@ -535,6 +537,8 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .lb-legend .lb-leg-note { margin-left: auto; color: var(--ink-4); }
 .gl { flex: none; overflow: visible; }
+.ours { fill: var(--ours); stroke: var(--ours-edge); stroke-width: 1; }
+.hole { fill: var(--plot-bg); stroke: var(--ours-edge); stroke-width: 0.75; }
 .lb-grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 28px; margin-top: 26px; align-items: start; }
 .lb-fig { margin: 0; min-width: 0; }
 .lb-xbar { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 10px; }
@@ -567,8 +571,12 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-plot .pt.dim, .lb-plot .pt-lbl.dim { opacity: 0.35; }
 .lb-plot .pt-lbl.off { display: none; }
 .lb-plot .pt-lbl { paint-order: stroke; stroke: var(--plot-bg); stroke-width: 4px; stroke-linejoin: round; font-family: var(--font-ui); font-size: 11px; font-weight: 520; font-variation-settings: "opsz" 9, "ROND" 20; fill: var(--ink-2); pointer-events: none; transition: opacity 0.16s; }
+.lb-plot .pt-lbl.is-ours { fill: var(--ink); font-weight: 650; }
 .lb-plot .pt-lbl.is-base { fill: var(--accent); font-weight: 600; }
 .lb-plot .sc-line > path { fill: none; stroke: var(--ink-4); stroke-width: 1; }
+.lb-plot .sc-line.is-ours > path { stroke: var(--ours); }
+.lb-plot .sc-line .m-off .ours { stroke: none; }
+.lb-plot .sc-line .m-off .hole { stroke: none; }
 .lb-plot .sc-line .m-on, .lb-plot .sc-line .sc-lbl { display: none; }
 .lb-plot .sc-line.on .m-on, .lb-plot .sc-line.on .sc-lbl { display: inline; }
 .lb-plot .sc-line.on .m-off { display: none; }
@@ -616,6 +624,8 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .ci-bar::before { left: 0; }
 .ci-bar::after { right: 0; }
 .ci-mean { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--ink); }
+.ci.is-ours .ci-mean { background: var(--ours); box-shadow: 0 0 0 1px var(--ours-edge); }
+.ci.is-base .ci-mean { background: var(--accent); }
 .ci.partial .ci-mean { background: var(--bg); border: 2px solid var(--ink); }
 .ci-num { white-space: nowrap; }
 .ci-num b { font-weight: 600; color: var(--ink); font-size: 14px; font-feature-settings: "tnum"; }
