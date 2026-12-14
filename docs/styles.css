@@ -549,6 +549,10 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-plot .cue { font-family: var(--font-mono); font-size: 10.5px; fill: var(--ink-3); }
 .lb-plot .dom { fill: var(--psd-fill); stroke: none; }
 .lb-plot .front { fill: none; stroke: var(--ink); stroke-width: 1.25; stroke-dasharray: 5 4; }
+.lb-plot .base line { stroke: var(--accent); stroke-width: 1.25; transition: stroke-width 0.16s; }
+.lb-plot .base.on line { stroke-width: 2; }
+.lb-plot .base-lbl { font-family: var(--font-ui); font-size: 11px; font-weight: 600; fill: var(--accent); paint-order: stroke; stroke: var(--plot-bg); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.lb-plot .pt.is-base :is(.gly path, .wh, .cap) { stroke: var(--accent); }
 .lb-plot .pt { cursor: pointer; transition: opacity 0.16s; outline: none; }
 .lb-plot .pt .wh, .lb-plot .pt .cap { stroke: var(--ink-3); stroke-width: 1; }
 .lb-plot .pt .halo { fill: none; stroke: transparent; stroke-width: 1; }
@@ -563,6 +567,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-plot .pt.dim, .lb-plot .pt-lbl.dim { opacity: 0.35; }
 .lb-plot .pt-lbl.off { display: none; }
 .lb-plot .pt-lbl { paint-order: stroke; stroke: var(--plot-bg); stroke-width: 4px; stroke-linejoin: round; font-family: var(--font-ui); font-size: 11px; font-weight: 520; font-variation-settings: "opsz" 9, "ROND" 20; fill: var(--ink-2); pointer-events: none; transition: opacity 0.16s; }
+.lb-plot .pt-lbl.is-base { fill: var(--accent); font-weight: 600; }
 .lb-plot .sc-line > path { fill: none; stroke: var(--ink-4); stroke-width: 1; }
 .lb-plot .sc-line .m-on, .lb-plot .sc-line .sc-lbl { display: none; }
 .lb-plot .sc-line.on .m-on, .lb-plot .sc-line.on .sc-lbl { display: inline; }

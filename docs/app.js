@@ -1970,6 +1970,7 @@
   ];
   const FAMILY_SHAPE = { 'pEEG-Omni': 'dot', 'pEEG-v9.4-Omni': 'dot', 'pEEG-SSL': 'ring', 'pEEG-Sphere': 'diamond', 'External-FM': 'square', Classical: 'triangle' };
   const REF_ID = 'reve_large';
+  const BASE_ID = 'classical_bandpower'; // the no-learning baseline; with no parameters it has no place on the Params axis, so there it is a line
   const LB = { data: null, models: [], track: 'T3_finetune_e2e', scope: 'all', x: 'hours', suite: 'full', mxSort: null, scale: null, hover: null, sel: null, sort: { key: 'mean', dir: -1 }, pos: new Map(), anim: 0, built: false };
 
   function fmtAxis(v) {
@@ -2136,6 +2137,7 @@
       g.classList.toggle('is-sel', id === LB.sel);
       g.classList.toggle('dim', !!focus && id !== focus);
     });
+    document.querySelectorAll('#pareto .base').forEach((g) => g.classList.toggle('on', focus === BASE_ID));
     document.querySelectorAll('#pareto .pt-lbl').forEach((t) => t.classList.toggle('dim', !!focus && t.dataset.id !== focus));
     document.querySelectorAll('#lb-rows tr, #mx-rows tr').forEach((tr) => {
       tr.classList.toggle('active', tr.dataset.id === LB.sel);
@@ -2185,19 +2187,18 @@
     const pts = LB.models.map((mm) => {
       const sc = lbScore(mm);
       const xv = xd.get(mm.systems || {});
-      if (!sc || xv == null || !isFinite(xv) || (xd.log && xv <= 0)) return null;
-      return { id: mm.model_id, m: mm, x: xv, y: sc.mean, lo: sc.lo, hi: sc.hi, n: sc.n };
+      if (!sc) return null;
+      const off = xv == null || !isFinite(xv) || (xd.log && xv <= 0);
+      if (off && mm.model_id !== BASE_ID) return null;
+      return { id: mm.model_id, m: mm, x: xv, y: sc.mean, lo: sc.lo, hi: sc.hi, n: sc.n, off }; // off: no place on this axis (0 params on a log scale)
     }).filter(Boolean);
-    const refLines = xd.log ? LB.models.map((mm) => {
-      const sc = lbScore(mm);
-      const xv = xd.get(mm.systems || {});
-      if (!sc || xv == null || !isFinite(xv) || xv > 0) return null;
-      return { id: mm.model_id, m: mm, y: sc.mean, lo: sc.lo, hi: sc.hi, n: sc.n };
-    }).filter(Boolean) : [];
-    if (!pts.length) { svgEl.innerHTML = ''; return; }
+    const onAxis = pts.filter((p) => !p.off);
+    const base = pts.find((p) => p.off) || null; // set only where the baseline is drawn as a line
+    const slide = !!(base && LB.basePos); // the line is already up: move it, rather than draw it in again
+    if (!onAxis.length) { svgEl.innerHTML = ''; return; }
 
     // x scale
-    let x0 = Math.min(...pts.map((p) => p.x)), x1 = Math.max(...pts.map((p) => p.x));
+    let x0 = Math.min(...onAxis.map((p) => p.x)), x1 = Math.max(...onAxis.map((p) => p.x));
     let xOf, xTicks;
     if (xd.log) {
       const l0 = Math.log10(x0), l1 = Math.log10(x1);
@@ -2212,14 +2213,14 @@
       xTicks = niceTicksLin(a, b, 6).filter((v) => v >= a && v <= b);
     }
     // y scale
-    let y0 = Math.min(...pts.map((p) => p.lo), ...refLines.map((r) => r.y)), y1 = Math.max(...pts.map((p) => p.hi), ...refLines.map((r) => r.y));
+    let y0 = Math.min(...pts.map((p) => p.lo)), y1 = Math.max(...pts.map((p) => p.hi));
     const yp = (y1 - y0 || 1) * 0.08;
     y0 -= yp; y1 += yp;
     const yOf = (v) => m.t + (1 - (v - y0) / (y1 - y0)) * ph;
     const yTicks = niceTicksLin(y0, y1, 5).filter((v) => v >= y0 && v <= y1);
 
     // build static layers
-    const front = paretoFrontier(pts, xd.higher);
+    const front = paretoFrontier(onAxis, xd.higher);
     const frontIds = new Set(front.map((p) => p.id));
     const fx = front.map((p) => [xOf(p.x), yOf(p.y)]);
     const edge = xd.higher ? m.l : m.l + pw;
@@ -2237,11 +2238,6 @@
     const grid = [];
     xTicks.forEach((v) => { const x = Math.round(xOf(v)) + 0.5; grid.push(`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${m.t + ph}" class="g"/>`, `<line x1="${x}" x2="${x}" y1="${m.t + ph - 4}" y2="${m.t + ph}" class="tk"/>`, `<text x="${x}" y="${m.t + ph + 15}" class="tl" text-anchor="middle">${esc(xd.fmt(v))}</text>`); });
     yTicks.forEach((v) => { const y = Math.round(yOf(v)) + 0.5; grid.push(`<line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" class="g"/>`, `<line x1="${m.l}" x2="${m.l + 4}" y1="${y}" y2="${y}" class="tk"/>`, `<text x="${m.l - 7}" y="${y}" class="tl" text-anchor="end" dominant-baseline="central">${esc(fmtT(v))}</text>`); });
-    refLines.forEach((rl) => {
-      const y = Math.round(yOf(rl.y)) + 0.5;
-      const ly = y - m.t < 20 ? y + 11 : y - 5;
-      grid.push(`<g class="ref-line" data-id="${esc(rl.id)}"><line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" stroke="${T.ink3}" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.85"/><text x="${m.l + pw - 6}" y="${ly}" class="tl" text-anchor="end" fill="${T.ink3}">${esc(rl.m.model_name)} (0${esc(xd.unit)}) · ${rl.y.toFixed(1)}</text></g>`);
-    });
     const compact = pw < 480;
     const cueL = xd.higher ? 'faster →' : '← cheaper';
     const axis = `
@@ -2256,6 +2252,7 @@
       <defs><clipPath id="front-clip"><rect id="front-clip-r" x="${xd.higher ? m.l + pw - clipW : m.l - 1}" y="${m.t - 4}" width="${clipW}" height="${ph + 8}"/></clipPath></defs>
       <g class="grid">${grid.join('')}</g>
       <g clip-path="url(#front-clip)"><path class="dom" d="${area}"/><path class="front" d="${stair}"/></g>
+      ${base ? `<g class="base"${slide ? '' : ' clip-path="url(#front-clip)"'}><line x1="${m.l}" x2="${m.l + pw}"/><text class="base-lbl" dominant-baseline="central"></text></g>` : ''}
       ${axis}
       <g class="pts"></g><g class="lbls"></g>`;
     const gPts = svgEl.querySelector('.pts');
@@ -2263,7 +2260,7 @@
 
     // targets
     const R = 4.5;
-    const targets = new Map(pts.map((p) => [p.id, { x: xOf(p.x), y: yOf(p.y), lo: yOf(p.lo), hi: yOf(p.hi) }]));
+    const targets = new Map(pts.map((p) => [p.id, { x: p.off ? (xd.higher ? m.l + pw : m.l) : xOf(p.x), y: yOf(p.y), lo: yOf(p.lo), hi: yOf(p.hi) }]));
     // labels: greedy candidate placement avoiding other labels, every marker and the frontier path
     const boxes = pts.map((p) => { const t = targets.get(p.id); return { x0: t.x - R - 2, x1: t.x + R + 2, y0: t.y - R - 2, y1: t.y + R + 2 }; });
     const segs = [];
@@ -2272,15 +2269,40 @@
       segs.push({ x0: Math.min(fx[i][0], xEnd), x1: Math.max(fx[i][0], xEnd), y0: fx[i][1] - 1.5, y1: fx[i][1] + 1.5 });
       if (i + 1 < fx.length) segs.push({ x0: fx[i + 1][0] - 1.5, x1: fx[i + 1][0] + 1.5, y0: Math.min(fx[i][1], fx[i + 1][1]), y1: Math.max(fx[i][1], fx[i + 1][1]) });
     }
-    const placed = [];
+    const placed = [{ x0: m.l, x1: m.l + 62, y0: m.t, y1: m.t + 19 }]; // the "better" cue
     const hit = (r, q) => !(r.x1 < q.x0 || q.x1 < r.x0 || r.y1 < q.y0 || q.y1 < r.y0);
-    const labelled = (p) => (!compact || frontIds.has(p.id) || p.id === LB.sel);
+    // the baseline's label sits on its line, at whichever end is clearest; the rest then keep off both
+    let baseTo = null;
+    if (base) {
+      const t = targets.get(base.id), text = `Bandpower ${base.y.toFixed(1)}`, w = textW(text, 11, 600) / 1.08, inner = pw - w - 16;
+      let bestScore = Infinity, x = 0, y = 0;
+      [1, 0, 0.75, 0.5, 0.25].forEach((f, fi) => [-11, 11].forEach((dy, di) => {
+        const cx = m.l + 8 + f * inner, cy = t.y + dy;
+        const r = { x0: cx - 3, x1: cx + w + 3, y0: cy - 7, y1: cy + 7 };
+        let score = fi * 4 + di * 2;
+        if (r.y0 < m.t + 2 || r.y1 > m.t + ph - 2) score += 1000;
+        boxes.forEach((q) => { if (hit(r, q)) score += 60; });
+        pts.forEach((q) => { const z = targets.get(q.id); if (q !== base && hit(r, { x0: z.x - 4, x1: z.x + 4, y0: z.hi, y1: z.lo })) score += 15; });
+        segs.forEach((q) => { if (hit(r, q)) score += 25; });
+        if (score < bestScore) { bestScore = score; x = cx; y = cy; }
+      }));
+      baseTo = { y: t.y, lx: x, ly: y };
+      svgEl.querySelector('.base-lbl').textContent = text;
+      placed.push({ x0: x - 3, x1: x + w + 3, y0: y - 7, y1: y + 7 });
+      segs.push({ x0: m.l, x1: m.l + pw, y0: t.y - 1, y1: t.y + 1 });
+    }
+    const placeBase = (s) => {
+      const ln = svgEl.querySelector('.base line'), tx = svgEl.querySelector('.base-lbl');
+      ln.setAttribute('y1', s.y.toFixed(2)); ln.setAttribute('y2', s.y.toFixed(2));
+      tx.setAttribute('x', s.lx.toFixed(2)); tx.setAttribute('y', s.ly.toFixed(2));
+    };
+    const labelled = (p) => p !== base && (!compact || p.id === BASE_ID || frontIds.has(p.id) || p.id === LB.sel);
     // [anchor, dx, dy] — E (default), N, NE, SE, S, W, NW, SW, then wider fallbacks
     const CANDS = [['start', 8, 0], ['middle', 0, -14], ['start', 6, -12], ['start', 6, 12], ['middle', 0, 15], ['end', -8, 0], ['end', -6, -12], ['end', -6, 12],
       ['start', 10, -24], ['start', 10, 24], ['end', -10, -24], ['end', -10, 24], ['middle', 0, -28], ['middle', 0, 29]];
     const lbls = pts.slice().sort((p1, p2) => ((frontIds.has(p2.id) ? 1 : 0) - (frontIds.has(p1.id) ? 1 : 0)) || (p2.y - p1.y)).map((p) => {
       const t = targets.get(p.id);
-      const name = p.m.model_name || p.id;
+      const name = p.id === BASE_ID ? 'Bandpower' : p.m.model_name || p.id;
       const w = textW(name, 11, 520) / 1.08;
       const h = 13;
       let best = null, bestScore = Infinity;
@@ -2295,7 +2317,7 @@
         segs.forEach((q) => { if (hit(r, q)) score += 25; });
         if (score < bestScore) { bestScore = score; best = { id: p.id, name, w, anchor, side: anchor, x, y, h, r, far: Math.hypot(dx, dy) > 18 }; }
       });
-      const mustShow = frontIds.has(p.id) || p.id === LB.sel;
+      const mustShow = (frontIds.has(p.id) && !compact) || p.id === LB.sel; // on phones a label that would overlap is dropped
       best.show = labelled(p) && (mustShow || bestScore < 95);
       if (best.show) placed.push(best.r);
       return best;
@@ -2304,7 +2326,7 @@
 
     pts.forEach((p) => {
       const g = document.createElementNS(SVGNS, 'g');
-      g.setAttribute('class', `pt${frontIds.has(p.id) ? ' on-front' : ''}${(LB.scope === 'all' && p.n < fullN()) ? ' partial' : ''}`);
+      g.setAttribute('class', `pt${p.id === BASE_ID ? ' is-base' : ''}${frontIds.has(p.id) ? ' on-front' : ''}${(LB.scope === 'all' && p.n < fullN()) ? ' partial' : ''}`);
       g.dataset.id = p.id;
       g.setAttribute('tabindex', '0');
       g.setAttribute('role', 'button');
@@ -2319,7 +2341,7 @@
       gPts.appendChild(g);
       const l = lblMap.get(p.id);
       const t = document.createElementNS(SVGNS, 'text');
-      t.setAttribute('class', `pt-lbl${l.show ? '' : ' off'}`);
+      t.setAttribute('class', `pt-lbl${p.id === BASE_ID ? ' is-base' : ''}${l.show ? '' : ' off'}`);
       t.dataset.id = p.id;
       t.setAttribute('text-anchor', l.anchor);
       t.setAttribute('dominant-baseline', 'central');
@@ -2345,6 +2367,7 @@
       if (done) return;
       done = true;
       pts.forEach((p) => place(p, targets.get(p.id), lblMap.get(p.id), 1));
+      if (baseTo) placeBase(baseTo);
       gLbl.querySelectorAll('.leader').forEach((n) => n.remove());
       pts.forEach((p) => {
         const l = lblMap.get(p.id), t = targets.get(p.id);
@@ -2377,6 +2400,8 @@
     };
     pts.forEach((p) => next.set(p.id, { s: targets.get(p.id), l: lblMap.get(p.id) }));
     LB.pos = next;
+    const baseFrom = LB.basePos || baseTo;
+    LB.basePos = baseTo;
     if (animate && !REDUCED && prev.size) {
       const t0 = performance.now();
       const step = (now) => {
@@ -2388,9 +2413,11 @@
           place(p, s, lab, from.l.anchor === to.l.anchor ? 1 : Math.abs(1 - 2 * k));
           if (k > 0.5 && from.l.anchor !== to.l.anchor) p.t.setAttribute('text-anchor', to.l.anchor); else if (k <= 0.5) p.t.setAttribute('text-anchor', from.l.anchor || to.l.anchor);
         });
+        if (baseTo) placeBase(Object.fromEntries(Object.keys(baseTo).map((q) => [q, lerp(baseFrom[q], baseTo[q], k)])));
         if (k < 1) LB.anim = requestAnimationFrame(step); else finish();
       };
       pts.forEach((p) => { const f = prev.get(p.id) || next.get(p.id); place(p, f.s, f.l, 1); });
+      if (baseTo) placeBase(baseFrom);
       LB.anim = requestAnimationFrame(step);
       clearTimeout(LB.to);
       LB.to = setTimeout(() => { if (!done) { cancelAnimationFrame(LB.anim); finish(); } }, 900);
@@ -2401,9 +2428,12 @@
   function showLbTip(p, xd, e) {
     const tip = $('lb-tip');
     const s = p.m.systems || {};
+    const b = p.id !== BASE_ID && LB.models.find((mm) => mm.model_id === BASE_ID), bs = b && lbScore(b);
+    const gap = bs ? p.y - bs.mean : null;
     tip.innerHTML = `<div class="t-k">${esc(p.m.model_family)} · ${esc(p.m.arch_type || '')}</div>
       <div class="t-n">${glyphSvg(p.m.model_family, 10)}${esc(p.m.model_name)}</div>
       <div class="t-g"><span>score</span><span>${p.y.toFixed(1)} [${p.lo.toFixed(1)}–${p.hi.toFixed(1)}]</span>
+      ${gap != null ? `<span>vs bandpower</span><span>${gap < 0 ? '−' : '+'}${Math.abs(gap).toFixed(1)}</span>` : ''}
       <span>${esc(xd.label.toLowerCase())}</span><span>${esc(fmtAxis(p.x))} ${esc(xd.unit)}</span>
       <span>params</span><span>${esc(fmtAxis(s.param_count_m))} M</span>
       <span>tasks</span><span>${p.n}</span></div>`;
