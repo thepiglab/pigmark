@@ -878,13 +878,13 @@
     let html;
     const sw = n.kind === 'root' ? T.ink : fieldColor(n.field);
     if (n.kind === 'class') {
-      html = `<div class="t-k">Class · ${esc(n.b.short_name)}</div><div class="t-n"><i style="background:${sw}"></i>${esc(n.name)}</div><div class="t-h">${CLICK} to open signals</div>`;
+      html = `<div class="t-k">Class · ${esc(n.b.short_name)}</div><div class="t-n"><i style="background:${sw}"></i>${esc(n.name)}</div><div class="t-h">${CLICK} to see examples</div>`;
     } else if (n.kind === 'bench') {
       const b = n.b;
       const real = b.data_origin === 'real';
       html = `<div class="t-k">${esc(b.subdomain)}</div><div class="t-n"><i style="background:${sw}"></i>${esc(b.short_name)}</div>
         <div class="t-g"><span>channels</span><span>${esc(b.channels)}</span><span>hours</span><span>${esc(fmtFull(+b.approx_hours || 0))}</span><span>subjects</span><span>${esc(fmtFull(+b.subjects || 0))}</span><span>window</span><span>${esc(b.horizon_label || '')}</span><span>signal</span><span class="${real ? 'c-real' : 'c-synth'}">${real ? 'real excerpt' : 'synthetic'}</span></div>
-        <div class="t-h">${CLICK} to ${n === S.focus ? 'zoom out' : 'zoom · open signals'}</div>`;
+        <div class="t-h">${CLICK} to ${n === S.focus ? 'zoom out' : 'zoom · see examples'}</div>`;
     } else {
       const a = aggregate(n);
       const share = S.focus && S.focus.value ? Math.round((100 * n.value) / S.focus.value) : 100;
@@ -997,7 +997,7 @@
     const act = $('focus-actions');
     if (f.kind === 'bench') {
       const real = f.b.data_origin === 'real';
-      act.innerHTML = `<button type="button" class="link-down" id="focus-inspect">Inspect signals ↓</button>
+      act.innerHTML = `<button type="button" class="link-down" id="focus-inspect">See examples ↓</button>
         <a class="link-arrow" href="${docUrl(f.b.id)}" target="_blank" rel="noopener">Task card</a>
         <span class="tag ${real ? 'real' : 'synth'}">${real ? 'REAL EXCERPT' : 'SYNTHETIC'}</span>`;
       $('focus-inspect').addEventListener('click', () => { openTask(f.b.id, { hash: true, scroll: true }); });
