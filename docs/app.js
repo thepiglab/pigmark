@@ -162,6 +162,7 @@
     hover: null,
     anim: 0,
     task: null,
+    picked: null, // task the user selected (S.task is merely the one on display)
     wf: null,
     wfCache: new Map(),
     wfToken: 0,
@@ -215,6 +216,7 @@
 
     window.addEventListener('hashchange', () => route(false));
     document.addEventListener('keydown', onKey);
+    document.addEventListener('click', onBlankClick);
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => { mcache.clear(); renderSunburst(); requestDraw(); });
     }
@@ -267,10 +269,50 @@
   function onKey(e) {
     const tag = (e.target && e.target.tagName) || '';
     if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
-    if (e.key === 'Escape' && S.focus && S.focus.parent) {
-      zoomTo(S.focus.parent);
+    if (e.key === 'Escape') {
+      if (LB.sel) { lbSelect(null); e.preventDefault(); } else if (S.focus && S.focus.parent) {
+        zoomTo(S.focus.parent);
+        if (S.focus === S.root) clearTask();
+        e.preventDefault();
+      }
+      return;
+    }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && signalsInView()) {
+      stepTask(e.key === 'ArrowLeft' ? -1 : 1);
       e.preventDefault();
     }
+  }
+  // ← / → belong to §02 only while it covers the middle of the window
+  function signalsInView() {
+    const r = $('signals').getBoundingClientRect();
+    const mid = window.innerHeight / 2;
+    return r.top < mid && r.bottom > mid;
+  }
+
+  // run fn without letting a height change further up the page move what the reader is looking at
+  function keepPut(el, fn) {
+    const y = el.getBoundingClientRect().top;
+    fn();
+    const dy = el.getBoundingClientRect().top - y;
+    if (Math.abs(dy) > 0.5) window.scrollBy({ top: dy, behavior: 'instant' });
+  }
+
+  // clicking empty page deselects the model and the benchmark
+  const KEEP_SEL = 'a, button, input, select, label, th, tr[data-id], .pt, .arc, #focus, #signals';
+  function onBlankClick(e) {
+    if (e.defaultPrevented || !e.target.closest || e.target.closest(KEEP_SEL)) return;
+    if (String(window.getSelection && window.getSelection())) return; // finishing a text selection
+    if (LB.sel && !e.target.closest('#scaling')) lbSelect(null);
+    if (!e.target.closest('#leaderboard')) keepPut(e.target, clearTask);
+  }
+  function clearTask() {
+    if (S.focus && S.focus !== S.root) zoomTo(S.root);
+    S.picked = null;
+    markPickedRow();
+    if (/^#task\//.test(location.hash)) setHash(location.pathname + location.search);
+  }
+  function markPickedRow() {
+    document.querySelectorAll('#task-rows tr').forEach((tr) => tr.classList.toggle('active', tr.dataset.id === S.picked));
   }
 
   // ═════════════════════════ SUNBURST ═════════════════════════
@@ -873,33 +915,16 @@
 
   // ═════════════════════════ WAVEFORM EXPLORER ═════════════════════════
   function buildExplorerChrome() {
-    // task strip
+    // task switcher: every task by name, one row per field
     const strip = $('task-strip');
-    let prevField = null;
-    strip.innerHTML = S.order.map((id) => {
-      const b = S.byId.get(id);
-      const gap = prevField && prevField !== b.field ? '<span class="gap" aria-hidden="true"></span>' : '';
-      prevField = b.field;
-      const real = b.data_origin === 'real';
-      return `${gap}<button type="button" role="option" data-id="${esc(id)}" class="${real ? 'is-real' : 'is-synth'}" style="--c:${fieldColor(b.field)}" title="${esc(b.short_name)} · ${real ? 'real excerpt' : 'synthetic'}" aria-label="${esc(b.short_name)}" aria-selected="false"></button>`;
-    }).join('');
+    const fields = uniq(S.order.map((id) => S.byId.get(id).field));
+    strip.innerHTML = fields.map((f) => `<div class="tg" role="group" aria-label="${esc(f)}" style="--c:${fieldColor(f)};--ct:${fieldTextColor(f)}">
+      <span class="tg-h"><i></i>${esc(f)}</span>
+      <div class="tg-b">${S.order.filter((id) => S.byId.get(id).field === f).map((id) => `<button type="button" role="option" data-id="${esc(id)}" aria-selected="false">${esc(S.byId.get(id).short_name)}</button>`).join('')}</div></div>`).join('');
     strip.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-id]');
       if (b) openTask(b.dataset.id, { hash: true, sync: true });
     });
-
-    // select
-    const sel = $('task-select');
-    const fields = uniq(S.order.map((id) => S.byId.get(id).field));
-    sel.innerHTML = fields.map((f) => `<optgroup label="${esc(f)}">${S.order.filter((id) => S.byId.get(id).field === f).map((id) => {
-      const b = S.byId.get(id);
-      return `<option value="${esc(id)}">${esc(b.short_name)} — ${esc(b.subdomain)}</option>`;
-    }).join('')}</optgroup>`).join('');
-    sel.addEventListener('change', () => openTask(sel.value, { hash: true, sync: true }));
-    const stepTask = (d) => {
-      const i = S.order.indexOf(S.task);
-      openTask(S.order[(i + d + S.order.length) % S.order.length], { hash: true, sync: true });
-    };
     $('task-prev').addEventListener('click', () => stepTask(-1));
     $('task-next').addEventListener('click', () => stepTask(1));
 
@@ -945,6 +970,11 @@
     pc.addEventListener('pointerleave', () => { S.psdHover = null; $('psd-readout').hidden = true; requestDraw(); });
   }
 
+  function stepTask(d) {
+    const i = S.order.indexOf(S.task);
+    openTask(S.order[(i + d + S.order.length) % S.order.length], { hash: true, sync: true });
+  }
+
   function syncAtlasTo(id, instant) {
     const b = S.byId.get(id);
     if (!b) return;
@@ -956,7 +986,8 @@
   async function openTask(id, opts = {}) {
     const b = S.byId.get(id);
     if (!b) return;
-    if (opts.sync) syncAtlasTo(id, opts.instant);
+    if (opts.sync) keepPut($('signals'), () => syncAtlasTo(id, opts.instant));
+    if (opts.sync || opts.hash) { S.picked = id; markPickedRow(); }
     if (opts.hash) setHash(`#task/${id}`);
     if (opts.scroll) scrollToId('signals', opts.instant);
     if (S.task === id && S.wf) return;
@@ -1056,9 +1087,6 @@
 
   function markActiveTask(id) {
     document.querySelectorAll('#task-strip button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id)));
-    const sel = $('task-select');
-    if (sel.value !== id) sel.value = id;
-    document.querySelectorAll('#task-rows tr').forEach((tr) => tr.classList.toggle('active', tr.dataset.id === id));
   }
 
   const shortLabel = (l) => String(l || '').split(/\s[—–-]\s|\s\(/)[0];
@@ -1647,7 +1675,9 @@
     rows.addEventListener('click', (e) => {
       if (e.target.closest('a')) return;
       const tr = e.target.closest('tr[data-id]');
-      if (tr) openTask(tr.dataset.id, { hash: true, scroll: true, sync: true });
+      if (!tr) return;
+      if (tr.dataset.id === S.picked) keepPut(tr, clearTask);
+      else openTask(tr.dataset.id, { hash: true, scroll: true, sync: true });
     });
     rows.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -1690,7 +1720,7 @@
     $('task-rows').innerHTML = list.map((b) => {
       const real = b.data_origin === 'real';
       const suites = keys.map((k) => `<span class="${(S.suites[k] || []).includes(b.id) ? 'on' : ''}" title="${esc(titleCase(k))}">${esc(k.charAt(0).toUpperCase())}</span>`).join('');
-      return `<tr data-id="${esc(b.id)}" tabindex="0" class="${b.id === S.task ? 'active' : ''}">
+      return `<tr data-id="${esc(b.id)}" tabindex="0" class="${b.id === S.picked ? 'active' : ''}">
         <td><div class="tn"><i style="background:${fieldColor(b.field)}"></i><b>${esc(b.short_name)}</b><code>${esc(b.id)}</code></div></td>
         <td>${esc(b.subdomain)}</td>
         <td class="num">${esc(b.channels)}</td>
@@ -1730,7 +1760,7 @@
   ];
   const FAMILY_SHAPE = { 'pEEG-Omni': 'dot', 'pEEG-v9.4-Omni': 'dot', 'pEEG-SSL': 'ring', 'pEEG-Sphere': 'diamond', 'External-FM': 'square', Classical: 'triangle' };
   const REF_ID = 'reve_large';
-  const LB = { data: null, models: [], track: 'T3_finetune_e2e', scope: 'all', x: 'hours', hover: null, sel: null, sort: { key: 'mean', dir: -1 }, pos: new Map(), anim: 0, built: false };
+  const LB = { data: null, models: [], track: 'T3_finetune_e2e', scope: 'all', x: 'hours', suite: 'full', mxSort: null, scale: null, hover: null, sel: null, sort: { key: 'mean', dir: -1 }, pos: new Map(), anim: 0, built: false };
 
   function fmtAxis(v) {
     if (v == null || !isFinite(v)) return '—';
@@ -1750,7 +1780,6 @@
     }
     return p < 0.01 ? p.toFixed(3) : p.toFixed(2);
   };
-  const signed = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(d);
 
   function glyph(family, r, extra = '', colOverride = null) {
     const shape = FAMILY_SHAPE[family] || 'cross';
@@ -1814,6 +1843,9 @@
     const fams = uniq(LB.models.map((m) => m.model_family));
     $('lb-legend').innerHTML = fams.map((f) => `<span>${glyphSvg(f)}${esc(f)}</span>`).join('') + '<span class="lb-leg-note">pigments = fields only</span>';
 
+    buildMatrix();
+    bindScaling();
+
     // table interactions
     $('lb-head').addEventListener('click', (e) => {
       const th = e.target.closest('th[data-sort]');
@@ -1833,19 +1865,11 @@
       const tr = e.target.closest('tr[data-id]');
       if (tr && e.target === tr) { e.preventDefault(); lbSelect(tr.dataset.id); }
     });
-    const guide = (tr) => {
-      const ci = tr && tr.querySelector('.ci');
-      if (!ci) { rows.style.removeProperty('--gshow'); return; }
-      rows.style.setProperty('--gl', String(+ci.dataset.lo / 100));
-      rows.style.setProperty('--gr', String(+ci.dataset.hi / 100));
-      rows.style.setProperty('--gshow', 'block');
-    };
     rows.addEventListener('mouseover', (e) => {
       const tr = e.target.closest('tr[data-id]');
       lbHover(tr ? tr.dataset.id : null, false);
-      guide(tr);
     });
-    rows.addEventListener('mouseleave', () => { lbHover(null, false); guide(null); });
+    rows.addEventListener('mouseleave', () => lbHover(null, false));
 
     if ('ResizeObserver' in window) {
       let raf = 0;
@@ -1874,8 +1898,9 @@
     renderPareto(animate);
     renderScaling();
     renderLbTable();
+    renderMatrix();
     const nIncomplete = LB.models.filter((m) => { const s = lbScore(m); return LB.scope === 'all' && s && s.n < fullN(); });
-    $('lb-cap').innerHTML = `<span class="fig">Table 1 —</span> ${esc(trackLabel())}, ${esc(scopeLabel())}. Score: mean over tasks ×100 with 95% CI (bar). Δ and p: paired Wilcoxon vs REVE-Large over shared tasks.${LB.scope === 'clean_core' ? ' Clean-core task counts differ per model (n shown).' : ''}${nIncomplete.length ? ` † scored on fewer than ${fullN()} tasks (run pending).` : ''}`;
+    $('lb-cap').innerHTML = `<span class="fig">Table 1 —</span> ${esc(trackLabel())}, ${esc(scopeLabel())}. Score: mean over tasks ×100 (dot) with 95% CI (line). p: paired Wilcoxon against REVE-Large over shared tasks.${LB.scope === 'clean_core' ? ' Clean-core task counts differ per model (n shown).' : ''}${nIncomplete.length ? ` † scored on fewer than ${fullN()} tasks (run pending).` : ''}`;
   }
 
   function lbHover(id, fromPlot) {
@@ -1897,11 +1922,11 @@
       g.classList.toggle('dim', !!focus && id !== focus);
     });
     document.querySelectorAll('#pareto .pt-lbl').forEach((t) => t.classList.toggle('dim', !!focus && t.dataset.id !== focus));
-    document.querySelectorAll('#lb-rows tr').forEach((tr) => {
+    document.querySelectorAll('#lb-rows tr, #mx-rows tr').forEach((tr) => {
       tr.classList.toggle('active', tr.dataset.id === LB.sel);
       tr.classList.toggle('hover', tr.dataset.id === focus);
     });
-    renderScaling();
+    highlightScaling();
   }
 
   // ── scales ──
@@ -2191,8 +2216,7 @@
       { key: 'median_lat_b1_ms', label: 'Batch-1 latency (ms)', conv: (v) => v, top: m.t },
       { key: 'max_vram_train_mb', label: 'Peak train VRAM (GB)', conv: (v) => v / 1024, top: m.t + panelH + m.gap },
     ];
-    const rank1 = LB.models.map((mm) => [mm, lbScore(mm)]).filter((z) => z[1]).sort((a, b) => b[1].mean - a[1].mean)[0];
-    const focus = LB.hover || LB.sel || (rank1 ? rank1[0].model_id : null);
+    const lines = []; // pixel geometry, for nearest-line picking
     let out = '';
     panels.forEach((P) => {
       const vals = models.flatMap((mm) => mm.systems.channel_scaling.map((c) => c[P.key]).filter((v) => v != null).map(P.conv));
@@ -2203,36 +2227,167 @@
       out += `<text x="${m.l}" y="${P.top - 8}" class="al">${esc(P.label)}</text>`;
       ticks.forEach((v) => { const y = Math.round(yOf(v)) + 0.5; out += `<line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" class="g"/><text x="${m.l - 6}" y="${y}" class="tl" text-anchor="end" dominant-baseline="central">${esc(fmtAxis(v))}</text>`; });
       buckets.forEach((b, i) => { const x = Math.round(xOf(i)) + 0.5; out += `<line x1="${x}" x2="${x}" y1="${P.top}" y2="${P.top + panelH}" class="g"/><line x1="${x}" x2="${x}" y1="${P.top + panelH - 4}" y2="${P.top + panelH}" class="tk"/>`; });
-      const order = models.slice().sort((a, b) => (a.model_id === focus) - (b.model_id === focus));
-      order.forEach((mm) => {
-        const on = mm.model_id === focus;
-        const stone = (FAMILY_SHAPE[mm.model_family] || '') === 'triangle';
+      models.forEach((mm) => {
+        const stone = FAMILY_SHAPE[mm.model_family] === 'triangle';
         const pts = buckets.map((b, i) => { const c = mm.systems.channel_scaling.find((z) => z.bucket === b); return c && c[P.key] != null ? [xOf(i), yOf(P.conv(c[P.key]))] : null; }).filter(Boolean);
         if (!pts.length) return;
+        lines.push({ id: mm.model_id, top: P.top, pts });
         const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
-        out += `<g class="sc-line${on ? ' on' : ''}${stone ? ' stone' : ''}" data-id="${esc(mm.model_id)}"><path d="${d}"/>${pts.map((p) => `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)})">${on ? glyph(mm.model_family, 3.6) : glyph(mm.model_family, 1.9, '', stone ? T.ink3 : T.ink4)}</g>`).join('')}`;
-        if (on) { const lp = pts[pts.length - 1]; out += `<text x="${lp[0] - 6}" y="${lp[1] - 9}" text-anchor="end" class="sc-lbl">${esc(mm.model_name)}</text>`; }
-        out += '</g>';
+        const marks = (cls, draw) => `<g class="${cls}">${pts.map((p) => `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)})">${draw}</g>`).join('')}</g>`;
+        const lp = pts[pts.length - 1];
+        out += `<g class="sc-line${stone ? ' stone' : ''}" data-id="${esc(mm.model_id)}"><path d="${d}"/>${marks('m-off', glyph(mm.model_family, 1.9, '', stone ? T.ink3 : T.ink4))}${marks('m-on', glyph(mm.model_family, 3.6))}<text x="${lp[0] - 6}" y="${Math.max(P.top + 12, lp[1] - 9).toFixed(1)}" text-anchor="end" class="sc-lbl">${esc(mm.model_name)}</text></g>`;
       });
     });
     const bl = (b) => String(b).replace(/ch$/, '').replace('-', '–');
     buckets.forEach((b, i) => { out += `<text x="${xOf(i)}" y="${H - m.b + 16}" class="tl" text-anchor="${i === 0 ? 'start' : i === buckets.length - 1 ? 'end' : 'middle'}">${esc(bl(b))}</text>`; });
     out += `<text x="${m.l + pw}" y="${H - 6}" class="al" text-anchor="end">channels</text>`;
     svgEl.innerHTML = out;
-    svgEl.querySelectorAll('.sc-line').forEach((g) => {
-      g.addEventListener('pointerenter', () => lbHover(g.dataset.id, true));
-      g.addEventListener('pointerleave', () => lbHover(null, true));
-      g.addEventListener('click', () => lbSelect(g.dataset.id));
-    });
+    LB.scale = { W, x0: m.l, x1: m.l + pw, panelH, lines };
+    highlightScaling();
     const gpus = uniq(models.map((mm) => mm.systems.gpu_name).filter(Boolean));
-    $('scaling-cap').innerHTML = `<span class="fig">Fig. 4 —</span> Cost vs. montage density (Batch-1${gpus.length ? `, ${esc(gpus.join(' / '))}` : ''}).`;
+    $('scaling-cap').innerHTML = `<span class="fig">Fig. 4 —</span> Cost vs. montage density (Batch-1${gpus.length ? `, ${esc(gpus.join(' / '))}` : ''}). Hover to identify a model, click to keep it highlighted.`;
+  }
+
+  // Highlighting only toggles classes: rebuilding the SVG here would pull the line out from under the pointer.
+  function highlightScaling() {
+    const focus = LB.hover || LB.sel;
+    const svgEl = $('scaling');
+    svgEl.classList.toggle('has-focus', !!focus);
+    svgEl.querySelectorAll('.sc-line').forEach((g) => {
+      const on = g.dataset.id === focus;
+      if (on && !g.classList.contains('on')) g.parentNode.appendChild(g); // draw on top
+      g.classList.toggle('on', on);
+    });
+  }
+  function segDist(px, py, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = clamp(((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
+  }
+  // nearest line within reach of the pointer, so nobody has to land on a 1px stroke
+  function pickScaling(e) {
+    const g = LB.scale;
+    if (!g) return null;
+    const r = $('scaling').getBoundingClientRect();
+    const k = g.W / (r.width || 1);
+    const px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k;
+    if (px < g.x0 - 10 || px > g.x1 + 10) return null;
+    let best = null, bestD = 32;
+    g.lines.forEach((l) => {
+      if (py < l.top - 6 || py > l.top + g.panelH + 6) return;
+      for (let i = 0; i < l.pts.length; i++) {
+        const d = segDist(px, py, l.pts[Math.max(0, i - 1)], l.pts[i]);
+        // lines cross and overlap: hold on to the current one unless another is clearly closer
+        const eff = l.id === LB.hover ? d - 2 : d;
+        if (eff < bestD) { bestD = eff; best = l.id; }
+      }
+    });
+    return best;
+  }
+  function bindScaling() {
+    const svgEl = $('scaling');
+    svgEl.addEventListener('pointermove', (e) => {
+      const id = pickScaling(e);
+      svgEl.style.cursor = id ? 'pointer' : '';
+      lbHover(id, true);
+    });
+    svgEl.addEventListener('pointerleave', () => lbHover(null, true));
+    svgEl.addEventListener('click', (e) => lbSelect(pickScaling(e)));
+  }
+
+  // ── Table 2: model × benchmark ──
+  const mxKeys = () => ['lite', 'open', 'clinical', 'full'].filter((k) => S.suites[k]);
+  function buildMatrix() {
+    $('mx-suite').innerHTML = mxKeys().map((k) => `<button type="button" role="radio" data-k="${k}" aria-checked="${k === LB.suite}">${esc(titleCase(k))}<span class="n">${S.suites[k].length}</span></button>`).join('');
+    $('mx-suite').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-k]');
+      if (!b) return;
+      LB.suite = b.dataset.k;
+      LB.mxSort = null;
+      $('mx-suite').querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      renderMatrix();
+    });
+    $('mx-head').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-col]');
+      if (!b) return;
+      LB.mxSort = LB.mxSort === b.dataset.col ? null : b.dataset.col;
+      renderMatrix();
+      const again = $('mx-head').querySelector(`button[data-col="${b.dataset.col}"]`);
+      if (again) again.focus({ preventScroll: true });
+    });
+    const rows = $('mx-rows');
+    const tip = $('mx-tip');
+    rows.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) lbSelect(tr.dataset.id); });
+    rows.addEventListener('keydown', (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('tr[data-id]')) return;
+      e.preventDefault();
+      lbSelect(e.target.dataset.id);
+    });
+    rows.addEventListener('mouseover', (e) => {
+      const tr = e.target.closest('tr[data-id]');
+      lbHover(tr ? tr.dataset.id : null, false);
+      const td = e.target.closest('td[data-task]');
+      if (!td) { tip.hidden = true; return; }
+      const mm = LB.models.find((x) => x.model_id === tr.dataset.id);
+      const b = S.byId.get(td.dataset.task);
+      const z = mm.per_task[b.id], v = z[LB.track];
+      tip.innerHTML = `<div class="t-k">${esc(b.short_name)} · ${esc(b.subdomain)}</div><div class="t-n">${esc(mm.model_name)}</div>
+        <div class="t-g"><span>score</span><span>${(v.mean * 100).toFixed(1)} [${(v.ci95_low * 100).toFixed(1)}–${(v.ci95_high * 100).toFixed(1)}]</span><span>metric</span><span>${esc(mxMetric(b.id))}</span><span>pretrain overlap</span><span>${z.overlap === 'none_known' ? 'none known' : 'yes'}</span></div>`;
+      tip.hidden = false;
+      const box = $('mx-block').getBoundingClientRect(), c = td.getBoundingClientRect();
+      const half = tip.offsetWidth / 2;
+      tip.style.left = `${clamp(c.left + c.width / 2 - box.left, half, Math.max(half, box.width - half))}px`;
+      tip.style.top = `${c.top - box.top + 8}px`;
+    });
+    rows.addEventListener('mouseleave', () => { tip.hidden = true; lbHover(null, false); });
+  }
+  const mxMetric = (id) => String((LB.data.tasks[id] || {}).primary_metric || '').replace(/_/g, ' ');
+
+  function renderMatrix() {
+    if (!LB.built) return;
+    $('mx-tip').hidden = true;
+    const keys = mxKeys();
+    const clean = LB.scope === 'clean_core';
+    const score = (mm, id) => {
+      const z = mm.per_task && mm.per_task[id];
+      if (!z || !z[LB.track] || z[LB.track].mean == null || (clean && z.overlap !== 'none_known')) return null;
+      return z[LB.track].mean * 100;
+    };
+    const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+    const ids = S.order.filter((id) => S.suites[LB.suite].includes(id));
+    const fields = uniq(ids.map((id) => S.byId.get(id).field));
+    const cols = [
+      ...keys.map((k) => ({ key: `suite:${k}`, label: titleCase(k), suite: k, get: (mm) => mean(S.suites[k].map((id) => score(mm, id)).filter((v) => v != null)) })),
+      ...ids.map((id, i) => { const b = S.byId.get(id); return { key: id, label: b.short_name, b, first: !i || S.byId.get(ids[i - 1]).field !== b.field, get: (mm) => score(mm, id) }; }),
+    ];
+    cols.forEach((c) => {
+      c.v = new Map(LB.models.map((mm) => [mm.model_id, c.get(mm)]));
+      const vs = [...c.v.values()].filter((v) => v != null);
+      c.lo = Math.min(...vs); c.hi = Math.max(...vs);
+    });
+    const sortKey = LB.mxSort || `suite:${LB.suite}`;
+    const sc = cols.find((c) => c.key === sortKey);
+    const val = (mm) => { const v = sc.v.get(mm.model_id); return v == null ? -1 : v; };
+    const models = LB.models.slice().sort((a, b) => val(b) - val(a));
+
+    const th = (c) => `<th scope="col" class="${c.suite ? 'mx-s' : 'mx-b'}${c.first ? ' first' : ''}${c.suite === LB.suite ? ' cur' : ''}"${c.key === sortKey ? ' aria-sort="descending"' : ''}><button type="button" data-col="${esc(c.key)}" title="Sort by ${esc(c.b ? c.b.name : `${c.label} suite mean`)}"><span>${esc(c.label)}</span></button></th>`;
+    $('mx-head').innerHTML = `<tr class="mx-g"><th class="mx-m"></th><th colspan="${keys.length}" scope="colgroup">Suite mean</th>${fields.map((f) => `<th class="first" scope="colgroup" colspan="${ids.filter((id) => S.byId.get(id).field === f).length}" style="--c:${fieldColor(f)}" title="${esc(f)}">${esc(f)}</th>`).join('')}</tr>
+      <tr class="mx-c"><th scope="col" class="mx-m">Model</th>${cols.map(th).join('')}</tr>`;
+    $('mx-rows').innerHTML = models.map((mm) => `<tr data-id="${esc(mm.model_id)}" tabindex="0"><td class="mx-m"><div class="mdl">${glyphSvg(mm.model_family, 10)}<b>${esc(mm.model_name)}</b></div></td>${cols.map((c) => {
+      const v = c.v.get(mm.model_id);
+      const cls = `${c.suite ? 'mx-s' : 'mx-b'}${c.first ? ' first' : ''}${c.suite === LB.suite ? ' cur' : ''}`;
+      if (v == null) return `<td class="${cls} none"${c.b ? ' title="Known pretraining overlap, excluded from Clean-Core"' : ''}>–</td>`;
+      const k = (v - c.lo) / (c.hi - c.lo || 1);
+      const bg = c.b ? ` style="background:${alpha(fieldColor(c.b.field), (0.4 * k * k).toFixed(3))}"` : '';
+      return `<td class="${cls}${v >= c.hi - 1e-9 ? ' best' : ''}"${c.b ? ` data-task="${esc(c.b.id)}"` : ''}${bg}>${v.toFixed(1)}</td>`;
+    }).join('')}</tr>`).join('');
+    $('mx-cap').innerHTML = `<span class="fig">Table 2 —</span> ${esc(trackLabel())}, ${esc(scopeLabel())}. Score ×100 per benchmark. Darker cells are closer to the best model on that benchmark; the best is in bold. Click a column to sort.${clean ? ' A dash marks known pretraining overlap; suite means skip those tasks, so they cover different tasks per model.' : ''}`;
+    applyLbHighlight();
   }
 
   // ── Table ──
   function renderLbTable() {
     if (!LB.built) return;
-    const ref = LB.models.find((mm) => mm.model_id === REF_ID);
-    const refScore = ref ? lbScore(ref) : null;
     const rows = LB.models.map((mm) => {
       const sc = lbScore(mm);
       const s = mm.systems || {};
@@ -2240,7 +2395,6 @@
       return {
         m: mm, sc,
         mean: sc ? sc.mean : -Infinity,
-        delta: sc && refScore && mm.model_id !== REF_ID ? sc.mean - refScore.mean : null,
         p: w ? w.p : null,
         params: s.param_count_m, hours: s.total_bench_wall_hours,
         vram: s.max_vram_train_mb != null ? s.max_vram_train_mb / 1024 : null,
@@ -2268,26 +2422,25 @@
     const arrow = (key) => (LB.sort.key === key ? (LB.sort.dir > 0 ? ' ▲' : ' ▼') : '');
     const tbl = $('lb-head').closest('table');
     if (!tbl.querySelector('colgroup')) {
-      tbl.insertAdjacentHTML('afterbegin', '<colgroup><col class="c-rk"><col class="c-mdl"><col class="c-ci"><col class="c-sc"><col class="c-d"><col class="c-p"><col class="c-f"><col class="c-sys"><col class="c-sys"><col class="c-sys"><col class="c-sys"></colgroup>');
+      tbl.insertAdjacentHTML('afterbegin', '<colgroup><col class="c-rk"><col class="c-mdl"><col class="c-ci"><col class="c-sc"><col class="c-p"><col class="c-f"><col class="c-par"><col class="c-sys"><col class="c-sys"><col class="c-sys"></colgroup>');
     }
     $('lb-head').innerHTML = `
       <th scope="col" class="num sticky-1">#</th>
       <th scope="col" data-sort="name" class="sticky-2">Model${arrow('name')}</th>
       <th scope="col" data-sort="mean" class="ci-h">Score · 95% CI${arrow('mean')}<span class="ci-ticks">${dTicks.map((t) => `<i style="left:${pos(t).toFixed(1)}%">${t}</i>`).join('')}</span></th>
       <th scope="col" data-sort="mean" class="sc-h">Mean</th>
-      <th scope="col" data-sort="delta" class="num">Δ REVE-L${arrow('delta')}</th>
-      <th scope="col" data-sort="p" class="num">p${arrow('p')}</th>
+      <th scope="col" data-sort="p" class="num" title="Paired Wilcoxon against REVE-Large">p vs REVE-L${arrow('p')}</th>
       <th scope="col">Fields</th>
-      <th scope="col" data-sort="params" class="num">Params M${arrow('params')}</th>
+      <th scope="col" data-sort="params" class="num">Params (M)${arrow('params')}</th>
       <th scope="col" data-sort="hours" class="num">Hours${arrow('hours')}</th>
-      <th scope="col" data-sort="vram" class="num">VRAM GB${arrow('vram')}</th>
-      <th scope="col" data-sort="lat" class="num">Lat ms${arrow('lat')}</th>`;
+      <th scope="col" data-sort="vram" class="num">VRAM (GB)${arrow('vram')}</th>
+      <th scope="col" data-sort="lat" class="num">Latency (ms)${arrow('lat')}</th>`;
     $('lb-rows').innerHTML = rows.map((r) => {
       const mm = r.m;
       const isRef = mm.model_id === REF_ID;
       const partial = r.sc && LB.scope === 'all' && r.sc.n < N;
       const nChip = r.sc && (partial ? `<span class="chip-n">†${r.sc.n}/${N}</span>` : LB.scope === 'clean_core' ? `<span class="chip-n plain">n=${r.sc.n}</span>` : '');
-      const ci = r.sc ? `<div class="ci${partial ? ' partial' : ''}" data-lo="${pos(r.sc.lo).toFixed(3)}" data-hi="${pos(r.sc.hi).toFixed(3)}"><span class="ci-track"></span><span class="ci-bar" style="left:${pos(r.sc.lo).toFixed(2)}%;width:${(pos(r.sc.hi) - pos(r.sc.lo)).toFixed(2)}%"></span><span class="ci-mean" style="left:${pos(r.sc.mean).toFixed(2)}%"></span></div>` : '—';
+      const ci = r.sc ? `<div class="ci${partial ? ' partial' : ''}"><span class="ci-bar" style="left:${pos(r.sc.lo).toFixed(2)}%;width:${(pos(r.sc.hi) - pos(r.sc.lo)).toFixed(2)}%"></span><span class="ci-mean" style="left:${pos(r.sc.mean).toFixed(2)}%"></span></div>` : '—';
       const scTxt = r.sc ? `<span class="ci-num"><b>${r.sc.mean.toFixed(1)}</b><small>${r.sc.lo.toFixed(1)}–${r.sc.hi.toFixed(1)}</small></span>${nChip ? `<br>${nChip}` : ''}` : '—';
       const fb = fieldsOrder.map((f) => {
         const z = mm.fields && mm.fields[LB.track] && mm.fields[LB.track][f];
@@ -2302,7 +2455,6 @@
         <td class="sticky-2"><div class="mdl">${glyphSvg(mm.model_family, 11)}<div><b>${esc(mm.model_name)}</b><code>${esc(mm.arch_type || mm.model_family)}</code></div></div></td>
         <td class="ci-td">${ci}</td>
         <td class="sc-td">${scTxt}</td>
-        <td class="num ${r.delta == null ? 'ns' : r.delta >= 0 ? 'pos' : 'neg'}">${isRef ? '—' : r.delta == null ? '—' : signed(r.delta)}</td>
         <td class="num ${pCls}">${isRef ? '<span class="ref">REF</span>' : esc(fmtP(r.p))}</td>
         <td><span class="fbars">${fb}</span></td>
         <td class="num">${esc(r.params != null ? (r.params < 10 ? r.params.toFixed(1) : Math.round(r.params).toLocaleString('en-US')) : '—')}</td>
