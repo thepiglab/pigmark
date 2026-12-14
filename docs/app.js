@@ -403,7 +403,7 @@
     const tag = (e.target && e.target.tagName) || '';
     if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
     if (e.key === 'Escape') {
-      if (LB.sel) { lbSelect(null); e.preventDefault(); } else if (S.focus && S.focus.parent) {
+      if (S.focus && S.focus.parent) {
         zoomTo(S.focus.parent);
         if (S.focus === S.root) clearTask();
         e.preventDefault();
@@ -430,12 +430,11 @@
     if (Math.abs(dy) > 0.5) window.scrollBy({ top: dy, behavior: 'instant' });
   }
 
-  // clicking empty page deselects the model and the benchmark
+  // clicking empty page deselects the benchmark
   const KEEP_SEL = '.dd-list, a, button, input, select, label, th, tr[data-id], .pt, .arc, #focus, #signals';
   function onBlankClick(e) {
     if (e.defaultPrevented || !e.target.closest || e.target.closest(KEEP_SEL)) return;
     if (String(window.getSelection && window.getSelection())) return; // finishing a text selection
-    if (LB.sel && !e.target.closest('#scaling')) lbSelect(null);
     if (!e.target.closest('#leaderboard')) keepPut(e.target, clearTask);
   }
   function clearTask() {
@@ -1991,7 +1990,7 @@
     clean_core: 'Only tasks with no known overlap with the data a model was pretrained on, so the number of tasks varies by model.',
   };
   const BASE_ID = 'classical_bandpower'; // the no-learning baseline; with no parameters it has no place on the Params axis, so there it is a line
-  const LB = { data: null, models: [], track: 'T3_finetune_e2e', scope: 'all', x: 'hours', suite: 'full', mxSort: null, scale: null, hover: null, sel: null, sort: { key: 'mean', dir: -1 }, pos: new Map(), anim: 0, built: false };
+  const LB = { data: null, models: [], track: 'T3_finetune_e2e', scope: 'all', x: 'hours', suite: 'full', mxSort: null, scale: null, hover: null, sort: { key: 'mean', dir: -1 }, pos: new Map(), anim: 0, built: false };
 
   function fmtAxis(v) {
     if (v == null || !isFinite(v)) return '—';
@@ -2144,20 +2143,15 @@
       renderLbTable();
     });
     const rows = $('lb-rows');
-    rows.addEventListener('click', (e) => {
-      const tr = e.target.closest('tr[data-id]');
-      if (tr) lbSelect(tr.dataset.id);
-    });
-    rows.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const tr = e.target.closest('tr[data-id]');
-      if (tr && e.target === tr) { e.preventDefault(); lbSelect(tr.dataset.id); }
-    });
     rows.addEventListener('mouseover', (e) => {
       const tr = e.target.closest('tr[data-id]');
       lbHover(tr && !TOUCH ? tr.dataset.id : null, false);
     });
     rows.addEventListener('mouseleave', () => lbHover(null, false));
+    // a tapped point or line stays highlighted until the next tap somewhere else
+    document.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('#pareto .pt, #scaling'))) { lbHover(null, true); hideLbTip(); }
+    });
 
     if ('ResizeObserver' in window) {
       let raf = 0;
@@ -2201,23 +2195,16 @@
     applyLbHighlight();
     if (!fromPlot) hideLbTip();
   }
-  function lbSelect(id) {
-    LB.sel = LB.sel === id ? null : id;
-    if (LB.sel) pickRadar('a', LB.sel); // a model picked anywhere in the section is the one profiled
-    if ($('pareto-wrap').clientWidth < 560) renderPareto(false); else applyLbHighlight();
-  }
   function applyLbHighlight() {
     const focus = LB.hover || null;
     document.querySelectorAll('#pareto .pt').forEach((g) => {
       const id = g.dataset.id;
       g.classList.toggle('is-hover', id === focus);
-      g.classList.toggle('is-sel', id === LB.sel);
       g.classList.toggle('dim', !!focus && id !== focus);
     });
     document.querySelectorAll('#pareto .base').forEach((g) => g.classList.toggle('on', focus === BASE_ID));
     document.querySelectorAll('#pareto .pt-lbl').forEach((t) => t.classList.toggle('dim', !!focus && t.dataset.id !== focus));
     document.querySelectorAll('#lb-rows tr, #mx-rows tr').forEach((tr) => {
-      tr.classList.toggle('active', tr.dataset.id === LB.sel);
       tr.classList.toggle('hover', tr.dataset.id === focus);
     });
     highlightScaling();
@@ -2374,7 +2361,7 @@
       ln.setAttribute('y1', s.y.toFixed(2)); ln.setAttribute('y2', s.y.toFixed(2));
       tx.setAttribute('x', s.lx.toFixed(2)); tx.setAttribute('y', s.ly.toFixed(2));
     };
-    const labelled = (p) => p !== base && (!compact || p.id === BASE_ID || frontIds.has(p.id) || p.id === LB.sel);
+    const labelled = (p) => p !== base && (!compact || p.id === BASE_ID || frontIds.has(p.id));
     // [anchor, dx, dy] — E (default), N, NE, SE, S, W, NW, SW, then wider fallbacks
     const CANDS = [['start', 8, 0], ['middle', 0, -14], ['start', 6, -12], ['start', 6, 12], ['middle', 0, 15], ['end', -8, 0], ['end', -6, -12], ['end', -6, 12],
       ['start', 10, -24], ['start', 10, 24], ['end', -10, -24], ['end', -10, 24], ['middle', 0, -28], ['middle', 0, 29]];
@@ -2395,7 +2382,7 @@
         segs.forEach((q) => { if (hit(r, q)) score += 25; });
         if (score < bestScore) { bestScore = score; best = { id: p.id, name, w, anchor, side: anchor, x, y, h, r, far: Math.hypot(dx, dy) > 18 }; }
       });
-      const mustShow = (frontIds.has(p.id) && !compact) || p.id === LB.sel; // on phones a label that would overlap is dropped
+      const mustShow = frontIds.has(p.id) && !compact; // on phones a label that would overlap is dropped
       best.show = labelled(p) && (mustShow || bestScore < 95);
       if (best.show) placed.push(best.r);
       return best;
@@ -2406,16 +2393,13 @@
       const g = document.createElementNS(SVGNS, 'g');
       g.setAttribute('class', `pt${p.id === BASE_ID ? ' is-base' : ''}${frontIds.has(p.id) ? ' on-front' : ''}${(LB.scope === 'all' && p.n < fullN()) ? ' partial' : ''}`);
       g.dataset.id = p.id;
-      g.setAttribute('tabindex', '0');
-      g.setAttribute('role', 'button');
+      g.setAttribute('role', 'img');
       g.setAttribute('aria-label', `${p.m.model_name}: ${p.y.toFixed(1)}`);
       g.innerHTML = `<line class="wh" x1="0" x2="0"/><line class="cap c1" x1="-4" x2="4"/><line class="cap c2" x1="-4" x2="4"/>
-        <circle class="halo" r="${R + 3}"/><circle class="sel-ring" r="${R + 4.5}"/><g class="gly">${glyph(p.m.model_family, isOurs(p.m.model_family) ? R + 0.75 : R)}</g><circle class="hit" r="${R + (TOUCH ? 10 : 6)}"/>`;
+        <circle class="halo" r="${R + 3}"/><g class="gly">${glyph(p.m.model_family, isOurs(p.m.model_family) ? R + 0.75 : R)}</g><circle class="hit" r="${R + (TOUCH ? 10 : 6)}"/>`;
       g.addEventListener('pointerenter', (e) => { lbHover(p.id, true); showLbTip(p, xd, e); });
       g.addEventListener('pointermove', (e) => moveLbTip(e));
-      g.addEventListener('pointerleave', () => { lbHover(null, true); hideLbTip(); });
-      g.addEventListener('click', () => lbSelect(p.id));
-      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lbSelect(p.id); } });
+      g.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; lbHover(null, true); hideLbTip(); });
       gPts.appendChild(g);
       const l = lblMap.get(p.id);
       const t = document.createElementNS(SVGNS, 'text');
@@ -2584,7 +2568,7 @@
 
   // Highlighting only toggles classes: rebuilding the SVG here would pull the line out from under the pointer.
   function highlightScaling() {
-    const focus = LB.hover || LB.sel;
+    const focus = LB.hover;
     const svgEl = $('scaling');
     svgEl.classList.toggle('has-focus', !!focus);
     svgEl.querySelectorAll('.sc-line').forEach((g) => {
@@ -2621,12 +2605,10 @@
   function bindScaling() {
     const svgEl = $('scaling');
     svgEl.addEventListener('pointermove', (e) => {
-      const id = pickScaling(e);
-      svgEl.style.cursor = id ? 'pointer' : '';
-      lbHover(id, true);
+      lbHover(pickScaling(e), true);
     });
-    svgEl.addEventListener('pointerleave', () => lbHover(null, true));
-    svgEl.addEventListener('click', (e) => lbSelect(pickScaling(e)));
+    svgEl.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { hideLbTip(); lbHover(pickScaling(e), true); } });
+    svgEl.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') lbHover(null, true); });
   }
 
   // ── Radar: two models across the sub-domains ──
@@ -2641,7 +2623,7 @@
     });
     RD.axes = [...groups.values()];
     const top = LB.models.slice().sort((x, y) => (lbScore(y) || { mean: -1 }).mean - (lbScore(x) || { mean: -1 }).mean);
-    RD.a = (top.find((m) => m.model_id === 'peeg_v94_omni_314m') || top[0]).model_id; // opens on v9.4-Omni (Large) vs REVE-Large
+    RD.a = top[0].model_id; // opens on the best model vs REVE-Large
     RD.b = (top.find((m) => m.model_id === REF_ID && m.model_id !== RD.a) || top[1] || top[0]).model_id;
     const opts = top.map((m) => `<option value="${esc(m.model_id)}">${esc(m.model_name)}</option>`).join('');
     ['a', 'b'].forEach((k) => {
@@ -2771,12 +2753,6 @@
     });
     const rows = $('mx-rows');
     const tip = $('mx-tip');
-    rows.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) lbSelect(tr.dataset.id); });
-    rows.addEventListener('keydown', (e) => {
-      if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('tr[data-id]')) return;
-      e.preventDefault();
-      lbSelect(e.target.dataset.id);
-    });
     rows.addEventListener('mouseover', (e) => {
       const tr = e.target.closest('tr[data-id]');
       lbHover(tr && !TOUCH ? tr.dataset.id : null, false);
@@ -2828,7 +2804,7 @@
     const th = (c) => `<th scope="col" class="${c.suite ? 'mx-s' : 'mx-b'}${c.first ? ' first' : ''}${c.suite === LB.suite ? ' cur' : ''}"${c.key === sortKey ? ' aria-sort="descending"' : ''}><button type="button" data-col="${esc(c.key)}" title="Sort by ${esc(c.b ? c.b.name : `${c.label} suite mean`)}"><span>${esc(c.label)}</span></button></th>`;
     $('mx-head').innerHTML = `<tr class="mx-g"><th class="mx-m"></th><th colspan="${keys.length}" scope="colgroup">Suite mean</th>${fields.map((f) => `<th class="first" scope="colgroup" colspan="${ids.filter((id) => S.byId.get(id).field === f).length}" style="--c:${fieldColor(f)}" title="${esc(f)}">${esc(f)}</th>`).join('')}</tr>
       <tr class="mx-c"><th scope="col" class="mx-m">Model</th>${cols.map(th).join('')}</tr>`;
-    $('mx-rows').innerHTML = models.map((mm) => `<tr data-id="${esc(mm.model_id)}" tabindex="0"><td class="mx-m"><div class="mdl">${glyphSvg(mm.model_family, 10)}<b>${esc(mm.model_name)}</b></div></td>${cols.map((c) => {
+    $('mx-rows').innerHTML = models.map((mm) => `<tr data-id="${esc(mm.model_id)}"><td class="mx-m"><div class="mdl">${glyphSvg(mm.model_family, 10)}<b>${esc(mm.model_name)}</b></div></td>${cols.map((c) => {
       const v = c.v.get(mm.model_id);
       const cls = `${c.suite ? 'mx-s' : 'mx-b'}${c.first ? ' first' : ''}${c.suite === LB.suite ? ' cur' : ''}`;
       if (v == null) return `<td class="${cls} none"${c.b ? ' title="Known pretraining overlap, excluded from Clean-Core"' : ''}>–</td>`;
@@ -2901,7 +2877,7 @@
         return `<i class="fb" style="height:${h.toFixed(1)}px;background:${fieldColor(f)}" data-tip="${esc(f)} · ${v.toFixed(1)}"></i>`;
       }).join('');
       const pCls = r.p != null && r.p < 0.05 ? 'sig' : 'ns';
-      return `<tr data-id="${esc(mm.model_id)}" tabindex="0">
+      return `<tr data-id="${esc(mm.model_id)}">
         <td class="num sticky-1 rk${r.rank === 1 ? ' first' : ''}">${r.sc ? r.rank : '—'}</td>
         <td class="sticky-2"><div class="mdl">${glyphSvg(mm.model_family, 11)}<div><b>${esc(mm.model_name)}</b><code>${esc(mm.arch_type || mm.model_family)}</code></div></div></td>
         <td class="ci-td">${ci}</td>

@@ -93,13 +93,8 @@ html[data-copy="trim"] .subbar { min-height: 0; }
   html[data-copy="trim"] .sec-sub { grid-column: 1; }
 }
 .focus { border-left: 0; padding-left: 0; }
-.ttable tbody tr.active,
-.lbtable tbody tr.active .sticky-1,
-.mxtable tbody tr.active .mx-m { box-shadow: none; }
-.ttable tbody tr.active,
-.lbtable tbody tr.active :is(.sticky-1, .sticky-2),
-.mxtable tbody tr.active,
-.mxtable tbody tr.active .mx-m { background: var(--surface-2); }
+.ttable tbody tr.active { box-shadow: none; }
+.ttable tbody tr.active { background: var(--surface-2); }
 .track { border-left: 1px solid var(--rule-2); }
 .nav-mode {
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0; margin-right: -8px; cursor: pointer;

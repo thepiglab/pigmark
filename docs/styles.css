@@ -517,6 +517,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .ttable th[aria-sort="ascending"]::after { content: " ↑"; }
 .ttable td { padding: 10px 12px; border-bottom: 1px solid var(--rule-3); vertical-align: middle; white-space: nowrap; color: var(--ink-2); }
 .ttable tbody tr { cursor: pointer; transition: background 0.1s; }
+.ttable:is(.lbtable, .mxtable) tbody tr { cursor: default; }
 .ttable tbody tr:hover { background: var(--surface); }
 .ttable tbody tr.active { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
 .ttable .num { text-align: right; font-feature-settings: "tnum", "ss02"; }
@@ -565,12 +566,10 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-plot .base.on line { stroke-width: 2; }
 .lb-plot .base-lbl { font-family: var(--font-ui); font-size: 11px; font-weight: 600; fill: var(--accent); paint-order: stroke; stroke: var(--plot-bg); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 .lb-plot .pt.is-base :is(.gly path, .wh, .cap) { stroke: var(--accent); }
-.lb-plot .pt { cursor: pointer; transition: opacity 0.16s; outline: none; }
+.lb-plot .pt { transition: opacity 0.16s; outline: none; }
 .lb-plot .pt .wh, .lb-plot .pt .cap { stroke: var(--ink-3); stroke-width: 1; }
 .lb-plot .pt .halo { fill: none; stroke: transparent; stroke-width: 1; }
 .lb-plot .pt.on-front .halo { stroke: var(--ink); }
-.lb-plot .pt .sel-ring { fill: none; stroke: transparent; stroke-width: 1.5; }
-.lb-plot .pt.is-sel .sel-ring, .lb-plot .pt:focus-visible .sel-ring { stroke: var(--accent); }
 .lb-plot .pt .hit { fill: transparent; }
 .lb-plot .pt.partial .wh, .lb-plot .pt.partial .cap { stroke-dasharray: 2 2; }
 .lb-plot .pt.is-hover .gly circle, .lb-plot .pt.is-hover .gly rect, .lb-plot .pt.is-hover .gly path { stroke: var(--accent); }
@@ -623,8 +622,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lbtable .sticky-1, .lbtable .sticky-2 { position: sticky; background: var(--bg); z-index: 1; }
 .lbtable .sticky-1 { left: 0; }
 .lbtable .sticky-2 { left: 38px; box-shadow: 1px 0 0 var(--rule-3); }
-.lbtable tbody tr:hover .sticky-1, .lbtable tbody tr:hover .sticky-2, .lbtable tbody tr.active .sticky-1, .lbtable tbody tr.active .sticky-2, .lbtable tbody tr.hover .sticky-1, .lbtable tbody tr.hover .sticky-2 { background: var(--surface); }
-.lbtable tbody tr.active .sticky-1 { box-shadow: inset 3px 0 0 var(--accent); }
+.lbtable tbody tr:hover .sticky-1, .lbtable tbody tr:hover .sticky-2, .lbtable tbody tr.hover .sticky-1, .lbtable tbody tr.hover .sticky-2 { background: var(--surface); }
 .lbtable .rk { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); text-align: left; }
 .lbtable .sticky-1 { text-align: left; }
 .lbtable .rk.first { color: var(--ink); font-weight: 600; }
@@ -680,10 +678,8 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .mxtable td.best { font-weight: 700; }
 .mxtable td.none { color: var(--ink-4); }
 .mxtable .first { border-left: 6px solid var(--bg); }
-.mxtable tbody tr:hover .mx-m, .mxtable tbody tr.hover .mx-m, .mxtable tbody tr.active .mx-m { background: var(--surface); }
-.mxtable tbody tr.hover, .mxtable tbody tr.active { background: var(--surface); }
-.mxtable tbody tr.active { box-shadow: none; }
-.mxtable tbody tr.active .mx-m { box-shadow: inset 3px 0 0 var(--accent); }
+.mxtable tbody tr:hover .mx-m, .mxtable tbody tr.hover .mx-m { background: var(--surface); }
+.mxtable tbody tr.hover { background: var(--surface); }
 .mxtable tbody .mx-m { padding-left: 8px; }
 .mx-tip { z-index: 6; }
 
