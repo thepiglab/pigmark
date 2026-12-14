@@ -14,8 +14,8 @@ html[data-palette="pink"] {
 }
 html[data-palette="pink"] ::selection { background: #C4645B; color: #33100D; }
 html[data-palette="pink"] .plate { background: none; padding: 0 6px 6px 0; }
-html[data-palette="pink"] :is(.trace-wrap, .lb-plot, .psd-card, .sb-stage) { border: 1.5px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
-html[data-palette="pink"] .sb-stage { background: var(--surface); padding: 14px; }
+html[data-palette="pink"] :is(.trace-wrap, .lb-plot, .psd-card) { border: 1.5px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+html[data-palette="pink"] .hero-chart .plate { padding: 0; }
 html[data-palette="pink"] .psd-card { background: var(--plot-bg); }
 html[data-palette="pink"] .node:hover { box-shadow: 6px 6px 0 var(--ink); }
 html[data-palette="soil"] { 
@@ -211,8 +211,6 @@ html[data-logo="pig"] .brand-logo { margin-top: -5px; }
   .brand-logo { margin-bottom: -2px; }
   .topbar-inner { gap: 0 14px; }
   html[data-copy="trim"] #focus[data-root] .focus-actions { display: none; }
-  html[data-palette="pink"] .sb-stage { padding: 5px; }
-  html[data-palette="pink"] .hero-chart .plate { padding: 0 6px 6px 0; }
   .brand,
   .nav-mode,
   .nav-gh { align-self: center; }
