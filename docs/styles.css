@@ -117,7 +117,6 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
     linear-gradient(var(--cm), var(--cm)) bottom right / var(--cl) 1px no-repeat,
     linear-gradient(var(--cm), var(--cm)) bottom right / 1px var(--cl) no-repeat;
 }
-.plate-sm { padding: 7px; --cl: 8px; }
 
 .fig { font-family: var(--font-serif); font-style: italic; color: var(--ink); }
 .fig-cap, .wf-caption {
@@ -402,12 +401,13 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .wf-aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.psd-card { border: 1px solid var(--rule-2); background: var(--surface); padding: 12px; }
+.psd-plate { display: flex; }
+.psd-card { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--rule-2); background: var(--surface); padding: 12px; }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 4px; }
 .card-head > span:first-child { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); }
 .card-head .mono { font-size: 10px; color: var(--ink-3); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.psd-wrap { position: relative; }
-#psd-canvas { display: block; width: 100%; height: 188px; cursor: crosshair; }
+.psd-wrap { position: relative; flex: 1; min-height: 188px; }
+#psd-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 188px; cursor: crosshair; }
 .psd-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.45; min-height: 1.45em; }
 .psd-note b { color: var(--ink); font-weight: 600; }
 
@@ -425,7 +425,15 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .annot-d { margin: 6px 0 0 27px; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
 .annot-m { margin: 6px 0 0 27px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ct); letter-spacing: 0.04em; text-transform: uppercase; }
 
-.wf-foot { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 24px; margin-top: 20px; align-items: start; }
+@media (min-width: 1101px) { /* trace and spectrum share a row, so their cards are one height; the notes start level below */
+  .wf-grid { grid-template-areas: "trace psd" "sigs annots" "sigs attrib"; grid-template-rows: auto auto 1fr; }
+  .wf-aside { display: contents; }
+  .trace-card { grid-area: trace; }
+  .psd-plate { grid-area: psd; align-self: stretch; }
+  .annots { grid-area: annots; }
+  .sigs-block { grid-area: sigs; border-top: 1px solid var(--rule); padding-top: 14px; }
+  .attrib { grid-area: attrib; }
+}
 .sigs-block .list-head { margin-top: 0; }
 .sigs { list-style: none; margin: 0; padding: 0; max-width: 72ch; }
 .sigs li { font-size: 14.5px; line-height: 1.45; color: var(--ink); padding: 8px 0; border-bottom: 1px solid var(--rule-3); }
@@ -701,7 +709,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
   .hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "chart" "focus"; grid-template-rows: auto; }
   .hero-chart { margin-top: 36px; }
   .sb-stage { max-width: min(620px, 100%); }
-  .wf-grid, .wf-foot { grid-template-columns: 1fr; }
+  .wf-grid { grid-template-columns: minmax(0, 1fr); }
   .wf-aside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .flow { grid-template-columns: 1fr; padding: 24px; }
   .flow .link { width: 1px; height: 26px; justify-self: center; }
@@ -818,7 +826,6 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .wf-meta { overflow: hidden; row-gap: 6px; }
   .wf-meta span, .wf-meta span:first-child { position: relative; left: -11px; padding: 0 10px; border-left: 1px solid var(--rule-2); }
   .annots { order: -1; }
-  .wf-foot { margin-top: 24px; }
 
   /* pipeline */
   .flow { padding: 18px 14px; }

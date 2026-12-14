@@ -1378,6 +1378,7 @@
       if (t < 1) S.draw.raf = requestAnimationFrame(step);
       else { S.draw.prog = 1; drawTrace(); }
     };
+    drawTrace(); // sets the row's height, which the spectrum fills
     drawPsd();
     S.draw.raf = requestAnimationFrame(step);
     clearTimeout(S.draw.to);
@@ -1690,7 +1691,7 @@
     const wrap = $('psd-wrap');
     const ps = S.psd;
     const W = Math.max(200, wrap.clientWidth);
-    const H = 188;
+    const H = Math.max(188, wrap.clientHeight); // the card is stretched to the trace's height (styles.css)
     const ctx = setupCanvas(cv, W, H);
     if (!ps || !ps.f.length) return;
     const ex = S.wf && S.wf.examples[S.example];
@@ -2179,12 +2180,13 @@
   }
 
   // ── Fig. 3 ──
+  const paretoH = (W) => Math.round(W < 480 ? clamp(W * 0.9, 280, 380) : clamp(W * 0.625, 280, 560));
   function renderPareto(animate) {
     if (!LB.built) return;
     const svgEl = $('pareto');
     const wrap = $('pareto-wrap');
     const W = Math.max(300, wrap.clientWidth);
-    const H = Math.round(W < 480 ? clamp(W * 0.9, 280, 380) : clamp(W * 0.625, 280, 560));
+    const H = paretoH(W);
     svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const xd = LB_X.find((x) => x.k === LB.x) || LB_X[0];
     const m = { l: 46, r: 18, t: 22, b: 44 };
@@ -2465,7 +2467,8 @@
     const svgEl = $('scaling');
     const wrap = $('scaling-wrap');
     const W = Math.max(260, wrap.clientWidth);
-    const H = Math.round(clamp(W * 1.18, 300, 560));
+    const mate = $('pareto-wrap'), beside = wrap.getBoundingClientRect().left > mate.getBoundingClientRect().right;
+    const H = beside ? paretoH(Math.max(300, mate.clientWidth)) : Math.round(clamp(W * 1.18, 300, 560)); // side by side: same height
     svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const models = LB.models.filter((mm) => mm.systems && Array.isArray(mm.systems.channel_scaling) && mm.systems.channel_scaling.length);
     if (!models.length) { svgEl.innerHTML = ''; return; }
