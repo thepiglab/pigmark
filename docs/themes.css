@@ -13,9 +13,19 @@ html[data-palette="pink"] {
   --psd-line: #26130F; --psd-fill: rgba(38, 19, 15, 0.07);
 }
 html[data-palette="pink"] ::selection { background: #C4645B; color: #33100D; }
-html[data-palette="pink"] .plate { background: none; padding: 0 6px 6px 0; }
-html[data-palette="pink"] :is(.trace-wrap, .lb-plot, .psd-card) { border: 1.5px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
-html[data-palette="pink"] .hero-chart .plate { padding: 0; }
+html[data-palette="pink"] :is(.trace-wrap, .lb-plot, .psd-card) { border-color: var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+html:is([data-palette="pink"], [data-palette="soil"]) .plate { background: none; padding: 0 6px 6px 0; }
+html:is([data-palette="pink"], [data-palette="soil"]) .hero-chart .plate { padding: 0; }
+html:is([data-palette="pink"], [data-palette="soil"]) :is(.trace-wrap, .lb-plot, .psd-card) { border-width: 1.5px; }
+html[data-palette="soil"] .plate::before {
+  content: ""; position: absolute; inset: -6px 0 0 -6px; pointer-events: none;
+  background:
+    linear-gradient(var(--cm), var(--cm)) top left / var(--cl) 1px no-repeat, linear-gradient(var(--cm), var(--cm)) top left / 1px var(--cl) no-repeat,
+    linear-gradient(var(--cm), var(--cm)) top right / var(--cl) 1px no-repeat, linear-gradient(var(--cm), var(--cm)) top right / 1px var(--cl) no-repeat,
+    linear-gradient(var(--cm), var(--cm)) bottom left / var(--cl) 1px no-repeat, linear-gradient(var(--cm), var(--cm)) bottom left / 1px var(--cl) no-repeat,
+    linear-gradient(var(--cm), var(--cm)) bottom right / var(--cl) 1px no-repeat, linear-gradient(var(--cm), var(--cm)) bottom right / 1px var(--cl) no-repeat;
+}
+html[data-palette="soil"] .hero-chart .plate::before { content: none; }
 html[data-palette="pink"] .psd-card { background: var(--plot-bg); }
 html[data-palette="pink"] .node:hover { box-shadow: 6px 6px 0 var(--ink); }
 html[data-palette="soil"] { 
