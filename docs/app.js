@@ -1203,7 +1203,9 @@
     const examples = (raw.examples || []).map((ex) => {
       const sig = (ex.signals || []).map((s) => (s || []).map(Number));
       const means = sig.map((s) => (s.length ? s.reduce((a, v) => a + v, 0) / s.length : 0));
-      return Object.assign({}, ex, { signals: sig, means });
+      const t0 = (a) => +(a.t_start_s != null ? a.t_start_s : a.start_s) || 0;
+      const annotations = (ex.annotations || []).slice().sort((x, y) => t0(x) - t0(y)); // the notes follow the trace, left to right
+      return Object.assign({}, ex, { signals: sig, means, annotations });
     });
     const N = Math.max(1, ...examples.flatMap((e) => e.signals.map((s) => s.length)));
     // task-level robust amplitude (98th percentile of |x - mean|)
@@ -1311,7 +1313,7 @@
     $('wf-annots').innerHTML = anns.map((a, j) => {
       const t0 = +(a.t_start_s != null ? a.t_start_s : a.start_s), t1 = +(a.t_end_s != null ? a.t_end_s : a.end_s);
       return `<li class="annot" data-i="${j}" style="--c:${fieldVar(S.byId.get(S.task).field)};--ct:${fieldTextVar(S.byId.get(S.task).field)}">
-        <div class="annot-h"><span class="annot-n s${j % 3}">${j + 1}</span>${esc(a.title || a.label || '')}</div>
+        <div class="annot-h">${anns.length > 1 ? `<i class="annot-k s${j % 3}"></i>` : ''}${esc(a.title || a.label || '')}</div>
         <p class="annot-d">${esc(a.detail || a.note || '')}</p>
         <div class="annot-m">${esc((a.channels || []).join(' · '))} · ${t0.toFixed(2)}–${t1.toFixed(2)} s</div></li>`;
     }).join('');
@@ -1429,6 +1431,25 @@
   }
   const fmtT = (t) => (Math.abs(t - Math.round(t)) < 1e-6 ? String(Math.round(t)) : t.toFixed(t * 100 % 10 === 0 ? 1 : 2).replace(/0+$/, '').replace(/\.$/, ''));
 
+  // ── annotation names: each starts over its region, and drops to a second row only when two would collide
+  const TAG_H = 19, TAG_SW = 17;
+  const TAG_FONT = () => `600 12.5px ${T.ui}`;
+  function layoutTags(ctx, annotations, xOf, l, r) {
+    ctx.font = TAG_FONT();
+    const ends = [], sw = annotations.length > 1 ? TAG_SW : 0;
+    const tags = annotations.map((a, j) => ({ j, sw, t0: +(a.t_start_s != null ? a.t_start_s : a.start_s) || 0, w: sw + ctx.measureText(a.title || a.label || '').width }))
+      .sort((a, b) => a.t0 - b.t0 || a.j - b.j)
+      .map((g) => {
+        const x = Math.max(l, Math.min(xOf(g.t0), r - g.w));
+        let row = ends.findIndex((e) => e + 14 <= x);
+        if (row < 0) row = ends.length;
+        ends[row] = x + g.w;
+        return { ...g, x, row };
+      });
+    return { tags, rows: ends.length };
+  }
+  const tagAt = (p) => (p && S.tags || []).find((g) => p.x >= g.x - 5 && p.x <= g.x + g.w + 5 && p.y >= g.y && p.y < g.y + TAG_H);
+
   // ── trace ──
   function drawTrace() {
     const wf = S.wf;
@@ -1447,19 +1468,23 @@
       t1: +(a.t_end_s != null ? a.t_end_s : a.end_s) || 0,
       chs: (a.channels || []).map((c) => chs.findIndex((x) => String(x).toUpperCase() === String(c).toUpperCase())).filter((i) => i >= 0),
       title: a.title || a.label || '',
+      detail: a.detail || a.note || '',
       color: annotColor(j),
       tcolor: annotTextColor(j),
     }));
-    const m = { l: 84, r: 18, t: anns.length > 1 ? 58 : 42, b: 40 };
+    const m = { l: 84, r: 18, t: 0, b: 40 };
     if (small) { // a gutter only as wide as the longest channel name
       m.l = clamp(Math.ceil(Math.max(...chs.map((c) => String(c).length)) * 6.7) + 20, 32, 84);
       m.r = 10;
     }
-    const H = m.t + n * laneH + m.b;
-    const ctx = setupCanvas(cv, W, H);
     const pw = W - m.l - m.r, ph = n * laneH;
     const dur = wf.dur;
     const xOf = (t) => m.l + (t / dur) * pw;
+    const lays = wf.examples.map((e) => layoutTags(cv.getContext('2d'), e.annotations || [], xOf, m.l, W - m.r));
+    const lay = lays[wf.examples.indexOf(ex)];
+    m.t = 14 + Math.max(...lays.map((q) => q.rows)) * TAG_H; // one height for all of a task's examples
+    const H = m.t + ph + m.b;
+    const ctx = setupCanvas(cv, W, H);
 
     ctx.fillStyle = T.plotBg;
     ctx.fillRect(0, 0, W, H);
@@ -1585,48 +1610,24 @@
       }
     }
 
-    // annotation tags (above plot)
-    ctx.font = `500 10.5px ${T.mono}`;
+    // annotation names (above plot), starting where their region starts
+    S.tags = lay.tags.map((g) => ({ ...g, y: m.t - 7 - (lay.rows - g.row) * TAG_H }));
     ctx.textBaseline = 'middle';
-    const rowsEnd = [];
-    anns.slice().sort((a, b) => a.t0 - b.t0).forEach((a) => {
-      const x0 = xOf(a.t0), x1 = xOf(a.t1);
-      let row = rowsEnd.findIndex((e) => e < x0 - 4);
-      if (row < 0) row = rowsEnd.length;
-      if (row > 1) row = 1;
-      const y = 14 + row * 17;
-      const dim = S.hl >= 0 && S.hl !== a.j;
-      ctx.globalAlpha = dim ? 0.4 : 1;
-      const st = a.j % 3;
-      ctx.strokeStyle = a.color;
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash(RULE_DASH[st]);
-      ctx.beginPath();
-      ctx.moveTo(x0 + 0.5, y + 7); ctx.lineTo(x0 + 0.5, y); ctx.lineTo(x1 - 0.5, y); ctx.lineTo(x1 - 0.5, y + 7);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      // number disc: ① filled pigment · ② pigment outline · ③ ink outline
-      ctx.beginPath(); ctx.arc(x0 + 9, y, 7, 0, TAU);
-      if (st === 0) { ctx.fillStyle = a.color; ctx.fill(); }
-      else { ctx.fillStyle = T.plotBg; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = st === 1 ? a.color : T.ink; ctx.stroke(); }
-      ctx.fillStyle = st === 0 ? T.plotBg : st === 1 ? a.tcolor : T.ink;
-      ctx.textAlign = 'center';
-      ctx.fillText(String(a.j + 1), x0 + 9, y + 0.5);
-      // title
-      const avail = x1 - x0 - 26;
-      let label = a.title.toUpperCase();
-      ctx.textAlign = 'left';
-      if (avail > 30 && !(small && ctx.measureText(label).width > avail)) { // no room: the number alone, as in the list below
-        while (label.length > 3 && ctx.measureText(label).width > avail) label = label.slice(0, -2);
-        if (label !== a.title.toUpperCase()) label = `${label.trimEnd()}…`;
-        const tw = ctx.measureText(label).width;
-        ctx.fillStyle = T.plotBg;
-        ctx.fillRect(x0 + 19, y - 7, tw + 8, 14);
-        ctx.fillStyle = a.tcolor;
-        ctx.fillText(label, x0 + 22, y + 0.5);
+    ctx.textAlign = 'left';
+    S.tags.forEach((g) => {
+      const a = anns[g.j], cy = g.y + TAG_H / 2;
+      ctx.globalAlpha = S.hl >= 0 && S.hl !== a.j ? 0.4 : 1;
+      if (g.sw) { // the region's own fill, so the name can be matched to it
+        ctx.fillStyle = a.j % 3 === 0 ? alpha(a.color, 0.4) : a.j % 3 === 1 ? hatch(ctx, a.color, 0.9) : alpha(T.ink, 0.15);
+        ctx.fillRect(g.x, cy - 5.5, 11, 11);
+        ctx.strokeStyle = a.color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(g.x + 0.5, cy - 5, 10, 10);
       }
+      ctx.font = TAG_FONT();
+      ctx.fillStyle = a.tcolor;
+      ctx.fillText(a.title, g.x + g.sw, cy + 0.5);
       ctx.globalAlpha = 1;
-      rowsEnd[row] = Math.max(rowsEnd[row] || 0, x1);
     });
 
     // channel labels
@@ -1668,7 +1669,17 @@
     // hover crosshair
     const ro = $('wf-readout');
     const hp = S.hoverPt;
-    if (hp && hp.x >= m.l && hp.x <= m.l + pw && hp.y >= m.t && hp.y <= m.t + ph) {
+    const tag = tagAt(hp);
+    cv.style.cursor = tag ? 'help' : '';
+    ro.classList.toggle('note', !!tag);
+    if (tag) {
+      setHlSilently(tag.j);
+      ro.textContent = anns[tag.j].detail;
+      ro.hidden = !anns[tag.j].detail;
+      ro.style.left = '0';
+      ro.style.left = `${clamp(tag.x, 4, Math.max(4, W - ro.offsetWidth - 4))}px`;
+      ro.style.top = `${m.t - 3}px`; // under every name, so it never covers the other one
+    } else if (hp && hp.x >= m.l && hp.x <= m.l + pw && hp.y >= m.t && hp.y <= m.t + ph) {
       const t = ((hp.x - m.l) / pw) * dur;
       const c = clamp(Math.floor((hp.y - m.t) / laneH), 0, n - 1);
       const s = ex.signals[c] || [];
@@ -1694,6 +1705,7 @@
       ro.style.top = `${clamp(hp.y - (hp.touch ? 76 : 44), 4, H - 50)}px`; // clear of the finger
     } else if (hp) {
       ro.hidden = true;
+      setHlSilently(-1);
     }
   }
   function setHlSilently(j) {
