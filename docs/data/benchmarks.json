@@ -2,8 +2,7 @@
   "schema_version": "1.0",
   "name": "PigMark",
   "authors": [
-    "Max Kieffer",
-    "Christian Herman"
+    "PIG Lab"
   ],
   "institution": "PIG Lab, University of Florida",
   "license_policy": "Real EEG waveform excerpts are included exclusively from train splits of datasets under explicit permissive redistribution licenses (CC0 1.0, CC-BY 4.0, ODC-By 1.0). All DUA/terms-restricted, CC-BY-ND, un-licensed, or un-staged datasets use neurophysics-matched synthetic illustrations.",

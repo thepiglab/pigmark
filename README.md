@@ -279,7 +279,7 @@ pigmark/
 ```bibtex
 @software{pigmark2026,
   title  = {PigMark: An Open, Rust-First Benchmark for EEG Foundation Models},
-  author = {Kieffer, Max and Herman, Christian},
+  author = {{PIG Lab}},
   year   = {2026},
   url    = {https://github.com/thepiglab/pigmark}
 }
@@ -287,6 +287,6 @@ pigmark/
 
 Please also cite the original dataset for every task you report (listed on each [task card](docs/tasks/)).
 
-## 👥 Authors
+## 🏛️ Organization
 
-**Max Kieffer** & **Christian Herman**, *PIG Lab, University of Florida* · [MIT License](LICENSE)
+**PIG Lab**, *University of Florida* · [MIT License](LICENSE)
