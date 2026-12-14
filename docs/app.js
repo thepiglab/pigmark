@@ -2263,11 +2263,11 @@
     }
     const placed = [];
     const hit = (r, q) => !(r.x1 < q.x0 || q.x1 < r.x0 || r.y1 < q.y0 || q.y1 < r.y0);
-    const labelled = (p) => !compact || frontIds.has(p.id) || p.id === LB.sel;
+    const labelled = (p) => (!compact || frontIds.has(p.id) || p.id === LB.sel);
     // [anchor, dx, dy] — E (default), N, NE, SE, S, W, NW, SW, then wider fallbacks
     const CANDS = [['start', 8, 0], ['middle', 0, -14], ['start', 6, -12], ['start', 6, 12], ['middle', 0, 15], ['end', -8, 0], ['end', -6, -12], ['end', -6, 12],
       ['start', 10, -24], ['start', 10, 24], ['end', -10, -24], ['end', -10, 24], ['middle', 0, -28], ['middle', 0, 29]];
-    const lbls = pts.slice().sort((p1, p2) => p2.y - p1.y).map((p) => {
+    const lbls = pts.slice().sort((p1, p2) => ((frontIds.has(p2.id) ? 1 : 0) - (frontIds.has(p1.id) ? 1 : 0)) || (p2.y - p1.y)).map((p) => {
       const t = targets.get(p.id);
       const name = p.m.model_name || p.id;
       const w = textW(name, 11, 520) / 1.08;
@@ -2284,7 +2284,9 @@
         segs.forEach((q) => { if (hit(r, q)) score += 25; });
         if (score < bestScore) { bestScore = score; best = { id: p.id, name, w, anchor, side: anchor, x, y, h, r, far: Math.hypot(dx, dy) > 18 }; }
       });
-      if (labelled(p)) placed.push(best.r);
+      const mustShow = frontIds.has(p.id) || p.id === LB.sel;
+      best.show = labelled(p) && (mustShow || bestScore < 95);
+      if (best.show) placed.push(best.r);
       return best;
     });
     const lblMap = new Map(lbls.map((l) => [l.id, l]));
@@ -2306,7 +2308,7 @@
       gPts.appendChild(g);
       const l = lblMap.get(p.id);
       const t = document.createElementNS(SVGNS, 'text');
-      t.setAttribute('class', `pt-lbl${labelled(p) ? '' : ' off'}`);
+      t.setAttribute('class', `pt-lbl${l.show ? '' : ' off'}`);
       t.dataset.id = p.id;
       t.setAttribute('text-anchor', l.anchor);
       t.setAttribute('dominant-baseline', 'central');
@@ -2335,7 +2337,7 @@
       gLbl.querySelectorAll('.leader').forEach((n) => n.remove());
       pts.forEach((p) => {
         const l = lblMap.get(p.id), t = targets.get(p.id);
-        if (!l || !labelled(p)) return;
+        if (!l || !l.show) return;
         const nx = clamp(t.x, l.r.x0, l.r.x1), ny = clamp(t.y, l.r.y0, l.r.y1);
         const d = Math.hypot(nx - t.x, ny - t.y);
         if (d <= R + 10) return;
@@ -2747,7 +2749,7 @@
     const dTicks = niceTicksLin(dLo, dHi, 3).filter((v) => v >= dLo && v <= dHi);
     // field domain
     const fieldsOrder = FIELD_ORDER.filter((f) => LB.models.some((mm) => mm.fields && mm.fields[LB.track] && mm.fields[LB.track][f]));
-    const fv = LB.models.flatMap((mm) => fieldsOrder.map((f) => { const z = mm.fields && mm.fields[LB.track] && mm.fields[LB.track][f]; return z ? z.mean * 100 : null; })).filter((v) => v != null);
+    const fv = LB.models.flatMap((mm) => fieldsOrder.map((f) => { const z = mm.fields && mm.fields[LB.track] && mm.fields[LB.track][f]; return z && z.mean != null ? z.mean * 100 : null; })).filter((v) => v != null);
     const fLo = Math.min(...fv), fHi = Math.max(...fv);
     const N = fullN();
 
@@ -2776,7 +2778,7 @@
       const scTxt = r.sc ? `<span class="ci-num"><b>${r.sc.mean.toFixed(1)}</b><small>${r.sc.lo.toFixed(1)}–${r.sc.hi.toFixed(1)}</small></span>${nChip ? `<br>${nChip}` : ''}<div class="sm" aria-hidden="true">${ci}</div>` : '—';
       const fb = fieldsOrder.map((f) => {
         const z = mm.fields && mm.fields[LB.track] && mm.fields[LB.track][f];
-        if (!z) return '<i class="fb none"></i>';
+        if (!z || z.mean == null) return '<i class="fb none"></i>';
         const v = z.mean * 100;
         const h = 3 + (19 * (v - fLo)) / (fHi - fLo || 1);
         return `<i class="fb" style="height:${h.toFixed(1)}px;background:${fieldColor(f)}" title="${esc(f)} · ${v.toFixed(1)}"></i>`;
@@ -2789,7 +2791,7 @@
         <td class="sc-td">${scTxt}</td>
         <td class="num ${pCls}">${isRef ? '<span class="ref">REF</span>' : esc(fmtP(r.p))}</td>
         <td><span class="fbars">${fb}</span></td>
-        <td class="num">${esc(r.params != null ? (r.params < 10 ? r.params.toFixed(1) : Math.round(r.params).toLocaleString('en-US')) : '—')}</td>
+        <td class="num">${esc(r.params != null ? (r.params < 1 ? r.params.toFixed(2) : r.params < 10 ? r.params.toFixed(1) : Math.round(r.params).toLocaleString('en-US')) : '—')}</td>
         <td class="num">${esc(r.hours != null ? r.hours.toFixed(1) : '—')}</td>
         <td class="num">${esc(r.vram != null ? r.vram.toFixed(1) : '—')}</td>
         <td class="num">${esc(r.lat != null ? r.lat.toFixed(1) : '—')}</td>
