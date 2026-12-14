@@ -2188,6 +2188,12 @@
       if (!sc || xv == null || !isFinite(xv) || (xd.log && xv <= 0)) return null;
       return { id: mm.model_id, m: mm, x: xv, y: sc.mean, lo: sc.lo, hi: sc.hi, n: sc.n };
     }).filter(Boolean);
+    const refLines = xd.log ? LB.models.map((mm) => {
+      const sc = lbScore(mm);
+      const xv = xd.get(mm.systems || {});
+      if (!sc || xv == null || !isFinite(xv) || xv > 0) return null;
+      return { id: mm.model_id, m: mm, y: sc.mean, lo: sc.lo, hi: sc.hi, n: sc.n };
+    }).filter(Boolean) : [];
     if (!pts.length) { svgEl.innerHTML = ''; return; }
 
     // x scale
@@ -2206,7 +2212,7 @@
       xTicks = niceTicksLin(a, b, 6).filter((v) => v >= a && v <= b);
     }
     // y scale
-    let y0 = Math.min(...pts.map((p) => p.lo)), y1 = Math.max(...pts.map((p) => p.hi));
+    let y0 = Math.min(...pts.map((p) => p.lo), ...refLines.map((r) => r.y)), y1 = Math.max(...pts.map((p) => p.hi), ...refLines.map((r) => r.y));
     const yp = (y1 - y0 || 1) * 0.08;
     y0 -= yp; y1 += yp;
     const yOf = (v) => m.t + (1 - (v - y0) / (y1 - y0)) * ph;
@@ -2231,6 +2237,11 @@
     const grid = [];
     xTicks.forEach((v) => { const x = Math.round(xOf(v)) + 0.5; grid.push(`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${m.t + ph}" class="g"/>`, `<line x1="${x}" x2="${x}" y1="${m.t + ph - 4}" y2="${m.t + ph}" class="tk"/>`, `<text x="${x}" y="${m.t + ph + 15}" class="tl" text-anchor="middle">${esc(xd.fmt(v))}</text>`); });
     yTicks.forEach((v) => { const y = Math.round(yOf(v)) + 0.5; grid.push(`<line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" class="g"/>`, `<line x1="${m.l}" x2="${m.l + 4}" y1="${y}" y2="${y}" class="tk"/>`, `<text x="${m.l - 7}" y="${y}" class="tl" text-anchor="end" dominant-baseline="central">${esc(fmtT(v))}</text>`); });
+    refLines.forEach((rl) => {
+      const y = Math.round(yOf(rl.y)) + 0.5;
+      const ly = y - m.t < 20 ? y + 11 : y - 5;
+      grid.push(`<g class="ref-line" data-id="${esc(rl.id)}"><line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" stroke="${T.ink3}" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.85"/><text x="${m.l + pw - 6}" y="${ly}" class="tl" text-anchor="end" fill="${T.ink3}">${esc(rl.m.model_name)} (0${esc(xd.unit)}) · ${rl.y.toFixed(1)}</text></g>`);
+    });
     const compact = pw < 480;
     const cueL = xd.higher ? 'faster →' : '← cheaper';
     const axis = `
