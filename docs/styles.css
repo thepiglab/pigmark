@@ -325,6 +325,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 /* ───────────────────────── Signals ───────────────────────── */
 .switcher { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px 24px; }
 .task-groups { flex: 1 1 640px; min-width: 0; display: grid; gap: 8px; }
+.task-pick { display: none; }
 .tg { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: baseline; }
 .tg-h { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
 .tg-h i { width: 8px; height: 8px; flex: none; background: var(--c); }
@@ -799,14 +800,8 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .search { flex: 1 1 100%; min-width: 0; height: 42px; }
   .search input { font-size: 16px; }
   .chips button { height: 36px; padding: 0 12px; font-size: 13px; }
-  .pills button { height: 38px; }
-  .tg { gap: 0; }
-  .tg-h { margin-top: 4px; }
-  .tg-b button { padding: 7px 8px; font-size: 13.5px; }
-  .switch-ctl { width: 100%; }
-  .icon-btn { width: 50%; height: 42px; }
   .crumbs button { padding: 8px 6px; }
-  .link-down, .wf-side .link-arrow, .focus-actions .link-arrow, .foot-links a { padding: 8px 0; }
+  .link-down, .focus-actions .link-arrow, .foot-links a { padding: 8px 0; }
   .ttable .doc { padding: 10px 0; }
 
   /* details panel */
@@ -817,9 +812,23 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .fl-btn { grid-template-columns: 10px minmax(0, 1fr) 36px 42px; gap: 10px; padding-top: 11px; padding-bottom: 11px; }
 
   /* signals: the numbered notes come straight after the trace they explain */
-  .wf-head { margin-top: 28px; }
-  .wf-meta { overflow: hidden; row-gap: 6px; }
-  .wf-meta span, .wf-meta span:first-child { position: relative; left: -11px; padding: 0 10px; border-left: 1px solid var(--rule-2); }
+  #signals .wrap { position: relative; }
+  #signals .sec-head { margin-bottom: 16px; }
+  .task-groups, .wf-kicker, .wf-title, .key-hint, .wf-bar .ctl, .b-x, .wf-meta span:nth-child(n + 5) { display: none; }
+  .switcher { display: block; }
+  .switch-ctl { position: absolute; top: 12px; right: 18px; }
+  .icon-btn { width: 44px; height: 38px; }
+  .task-pick, .task-pick .select, .task-pick .dd-btn { display: block; width: 100%; }
+  .task-pick .dd-btn { display: grid; height: 46px; font-size: 15.5px; font-weight: 620; }
+  .wf-head { margin-top: 14px; padding-bottom: 0; border-bottom: 0; gap: 10px; }
+  .wf-id, .wf-side { width: 100%; }
+  .wf-meta { margin: 0; height: 15px; overflow: hidden; white-space: nowrap; } /* one line: items that don't fit wrap out of sight whole */
+  .wf-side { flex-flow: row nowrap; justify-content: space-between; align-items: center; }
+  .wf-side .link-arrow { flex: none; padding: 4px 0; }
+  .badge { min-width: 0; padding: 0; border: 0; background: none !important; font-size: 11px; letter-spacing: 0.02em; text-align: left; }
+  .wf-bar { margin-top: 12px; }
+  .pills { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .pills button { flex-direction: column; justify-content: flex-start; gap: 3px; height: auto; padding: 8px 6px 9px; border-radius: var(--r); font-size: 12.5px; line-height: 1.2; }
   .annots { order: -1; }
 
   /* method */
@@ -882,6 +891,7 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .lb-xbar .seg :is(button, seg-b) { padding: 0 4px; font-size: 12px; }
   #mx-suite :is(button, seg-b) { padding: 0 6px; }
   .wrap { padding: 0 14px; }
+  .switch-ctl { right: 14px; }
   .nav a { font-size: 11px; letter-spacing: 0; }
 }
 

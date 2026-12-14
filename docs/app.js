@@ -300,7 +300,9 @@
     list.className = 'dd-list'; list.id = `${sel.id}-list`; list.hidden = true;
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', name);
-    list.innerHTML = opts.map((o, i) => `<div class="dd-opt" role="option" id="${sel.id}-o${i}" data-i="${i}"><svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1"/></svg><span>${esc(o.text)}</span></div>`).join('');
+    const head = (o, i) => { const g = o.parentNode; return g.nodeName === 'OPTGROUP' && (!i || opts[i - 1].parentNode !== g) ? `<div class="dd-grp" style="${esc(g.getAttribute('style') || '')}"><i></i>${esc(g.label)}</div>` : ''; };
+    list.innerHTML = opts.map((o, i) => `${head(o, i)}<div class="dd-opt" role="option" id="${sel.id}-o${i}" data-i="${i}"><svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1"/></svg><span>${esc(o.text)}</span></div>`).join('');
+    const els = [...list.querySelectorAll('.dd-opt')];
     sel.hidden = true;
     if (lab) lab.htmlFor = btn.id;
     box.insertBefore(btn, sel);
@@ -311,16 +313,16 @@
     const isOpen = () => !list.hidden;
     const move = (i, scroll) => {
       at = clamp(i, 0, opts.length - 1);
-      [...list.children].forEach((el, k) => el.classList.toggle('on', k === at));
+      els.forEach((el, k) => el.classList.toggle('on', k === at));
       btn.setAttribute('aria-activedescendant', `${sel.id}-o${at}`);
       if (!scroll) return;
-      const el = list.children[at]; // scroll the list only, never the page
+      const el = els[at]; // scroll the list only, never the page
       if (el.offsetTop < list.scrollTop) list.scrollTop = el.offsetTop - 4;
       else if (el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = el.offsetTop + el.offsetHeight + 4 - list.clientHeight;
     };
     const away = (e) => { if (!box.contains(e.target)) close(); };
     const open = () => {
-      [...list.children].forEach((el, k) => el.setAttribute('aria-selected', String(k === sel.selectedIndex)));
+      els.forEach((el, k) => el.setAttribute('aria-selected', String(k === sel.selectedIndex)));
       list.hidden = false;
       list.classList.remove('up', 'end');
       const b = btn.getBoundingClientRect(), h = list.offsetHeight + 8;
@@ -1077,6 +1079,11 @@
       const b = e.target.closest('button[data-id]');
       if (b) openTask(b.dataset.id, { hash: true, sync: true });
     });
+    // phones get one grouped dropdown in place of the list
+    const pick = $('task-pick');
+    pick.innerHTML = fields.map((f) => `<optgroup label="${esc(f)}" style="--c:${fieldVar(f)}">${S.order.filter((id) => S.byId.get(id).field === f).map((id) => `<option value="${esc(id)}">${esc(S.byId.get(id).name)}</option>`).join('')}</optgroup>`).join('');
+    dropdown(pick);
+    pick.addEventListener('change', () => openTask(pick.value, { hash: true, sync: true }));
     $('task-prev').addEventListener('click', () => stepTask(-1));
     $('task-next').addEventListener('click', () => stepTask(1));
 
@@ -1226,11 +1233,11 @@
     const lic = wf ? wf.license : b.license;
     const badge = $('wf-badge');
     badge.className = `badge ${real ? 'real' : 'synth'}`;
-    badge.innerHTML = real ? `<span><b>REAL EXCERPT</b> · train split · ${esc(lic)}</span>` : `<span><b>SYNTHETIC ILLUSTRATION</b> · ${esc(lic)}</span>`;
+    badge.innerHTML = real ? `<span><b>REAL EXCERPT</b><span class="b-x"> · train split</span> · ${esc(lic)}</span>` : `<span><b>SYNTHETIC ILLUSTRATION</b> · ${esc(lic)}</span>`;
     badge.title = (wf && wf.note) || b.origin_note || '';
     const doc = $('wf-doc');
     doc.href = docUrl(b.id);
-    doc.textContent = `Task card · ${b.id}`;
+    doc.innerHTML = `Task card<span class="b-x"> · ${esc(b.id)}</span>`;
     $('wf-sigs').innerHTML = ((wf && wf.sigs) || b.target_signatures || []).map((s) => `<li>${esc(s)}</li>`).join('');
     const src = b.source_url ? `<a href="${esc(b.source_url)}" target="_blank" rel="noopener">${esc(b.source || 'Source')}</a>` : esc(b.source || '');
     $('wf-attrib').innerHTML = `${src}${src ? ' · ' : ''}${esc((wf && wf.note) || b.origin_note || '')}`;
@@ -1244,12 +1251,14 @@
 
   function markActiveTask(id) {
     document.querySelectorAll('#task-strip button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id)));
+    $('task-pick').value = id;
+    syncDropdown($('task-pick'));
   }
 
   const shortLabel = (l) => String(l || '').split(/\s[—–-]\s|\s\(/)[0];
   function renderExamplePills() {
     const wf = S.wf;
-    $('wf-examples').innerHTML = wf.examples.map((ex, i) => `<button type="button" role="tab" data-ex="${i}" aria-selected="${i === S.example}" title="${esc(ex.label)}"><span class="k">${String(i + 1).padStart(2, '0')}</span>${esc(shortLabel(ex.label) || ex.class_name || `Example ${i + 1}`)}</button>`).join('');
+    $('wf-examples').innerHTML = wf.examples.map((ex, i) => `<button type="button" role="tab" data-ex="${i}" aria-selected="${i === S.example}" title="${esc(ex.label)}"><span class="k">${String(i + 1).padStart(2, '0')}</span><span>${esc(shortLabel(ex.label) || ex.class_name || `Example ${i + 1}`)}</span></button>`).join('');
   }
 
   // every annotation uses the task's own field pigment; annotations differ by texture (j % 3)

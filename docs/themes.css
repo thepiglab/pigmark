@@ -173,6 +173,8 @@ html[data-logo="pig"] .brand-logo { margin-top: -5px; }
 .dd-list[hidden] { display: none; }
 .dd-list.up { top: auto; bottom: calc(100% + 4px); }
 .dd-list.end { left: auto; right: 0; }
+.dd-grp { display: flex; align-items: center; gap: 9px; padding: 12px 10px 5px; font-size: 12px; color: var(--ink-3); }
+.dd-grp i { width: 8px; height: 8px; margin: 0 1.5px; background: var(--c); }
 .dd-opt { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 0 14px 0 9px; cursor: pointer; white-space: nowrap; border-radius: var(--r); user-select: none; -webkit-user-select: none; }
 .dd-opt svg { flex: none; width: 11px; height: 9px; visibility: hidden; }
 .dd-opt[aria-selected="true"] { font-weight: 620; }

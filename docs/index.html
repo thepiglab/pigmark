@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=1797288394" />
-  <link rel="stylesheet" href="./themes.css?v=1797288394" />
+  <link rel="stylesheet" href="./styles.css?v=1797289302" />
+  <link rel="stylesheet" href="./themes.css?v=1797289302" />
   <script>
     // a returning visitor's light/dark choice, before first paint
     try { if (localStorage.getItem('pigmark-mode') === 'dark') Object.assign(document.documentElement.dataset, { mode: 'dark', palette: 'soil' }); } catch (e) {}
@@ -112,6 +112,7 @@
 
         <div class="switcher">
           <div class="task-groups" id="task-strip" role="listbox" aria-label="All tasks, grouped by field"></div>
+          <label class="task-pick"><span class="vh">Task</span><span class="select"><select id="task-pick"></select></span></label>
           <div class="switch-ctl">
             <button class="icon-btn" id="task-prev" type="button" aria-label="Previous task">←</button>
             <button class="icon-btn" id="task-next" type="button" aria-label="Next task">→</button>
@@ -347,7 +348,7 @@
     </div>
   </footer>
 
-  <script src="./theme.js?v=1797288394" defer></script>
-  <script src="./app.js?v=1797288394" defer></script>
+  <script src="./theme.js?v=1797289302" defer></script>
+  <script src="./app.js?v=1797289302" defer></script>
 </body>
 </html>
