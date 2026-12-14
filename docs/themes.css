@@ -27,7 +27,6 @@ html[data-palette="soil"] .plate::before {
 }
 html[data-palette="soil"] .hero-chart .plate::before { content: none; }
 html[data-palette="pink"] .psd-card { background: var(--plot-bg); }
-html[data-palette="pink"] .node:hover { box-shadow: 6px 6px 0 var(--ink); }
 html[data-palette="soil"] { 
   color-scheme: dark;
   --bg: #2A1814; --surface: #36211B; --surface-2: #472D25;
@@ -45,8 +44,6 @@ html[data-mode="dark"] .sb-tip .t-k,
 html[data-mode="dark"] .sb-tip .t-h,
 html[data-mode="dark"] .sb-tip .t-g span:nth-child(odd),
 html[data-mode="dark"] .readout .r-d,
-html[data-mode="dark"] .node-end .node-s,
-html[data-mode="dark"] .node-end .node-i,
 html[data-mode="dark"] .pills button[aria-selected="true"] .k { color: rgba(15, 17, 21, 0.62); }
 html[data-mode="dark"] .readout .r-a { color: rgba(15, 17, 21, 0.85); }
 html[data-mode="dark"] .sb-tip .t-n i { box-shadow: 0 0 0 1px rgba(15, 17, 21, 0.4); }
@@ -80,7 +77,6 @@ html[data-copy="trim"] .focus-actions .hint,
 html[data-copy="trim"] #focus[data-root] .focus-summary,
 html[data-copy="trim"] .kpi:nth-child(2),
 html[data-copy="trim"] #signals .sec-sub,
-html[data-copy="trim"] #pipeline .sec-sub,
 html[data-copy="trim"] #tasks .sec-sub,
 html[data-copy="trim"] .lb-leg-note,
 html[data-copy="trim"] #psd-src,
@@ -95,7 +91,6 @@ html[data-copy="trim"] .subbar { min-height: 0; }
 .focus { border-left: 0; padding-left: 0; }
 .ttable tbody tr.active { box-shadow: none; }
 .ttable tbody tr.active { background: var(--surface-2); }
-.track { border-left: 1px solid var(--rule-2); }
 .nav-mode {
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0; margin-right: -8px; cursor: pointer;
   border: 0; border-radius: 50%; background: none; color: var(--ink-2); touch-action: manipulation; user-select: none;

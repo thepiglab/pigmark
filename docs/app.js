@@ -1,6 +1,6 @@
 /* ==========================================================================
    PigMark · static site
-   Zoomable 4-level sunburst · annotated EEG explorer · pipeline · task table
+   Zoomable 4-level sunburst · annotated EEG explorer · task table
    Pure vanilla JS. No build step. All colours are read from CSS custom props.
    ========================================================================== */
 (() => {
