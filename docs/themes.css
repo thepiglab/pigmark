@@ -126,7 +126,22 @@ html.theming *:not(.nav-mode *),
 html.theming *::before,
 html.theming *::after { transition: none !important; }
 .topbar-inner { gap: 20px; }
-.brand-logo { flex: none; display: block; }
+.brand-logo { flex: none; display: block; position: relative; }
+.brand-logo :is(img, svg) { display: block; }
+.brand-rays { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: #b5443b; }
+.brand-logo img { position: relative; }
+.brand-rays path { opacity: 0; transition: transform 0.22s ease-in, opacity 0.08s linear 0.14s; }
+.brand-rays path:nth-child(1) { transform: translate(9px, 11px); }
+.brand-rays path:nth-child(2) { transform: translate(0, 14px); }
+.brand-rays path:nth-child(3) { transform: translate(-9px, 11px); }
+.brand:focus-visible .brand-rays path { opacity: 1; transform: none; }
+@media (hover: hover) {
+  .brand:hover .brand-rays path { opacity: 1; transform: none; transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.35, 1.3), opacity 0.06s linear; }
+  .brand:hover .brand-rays path:not(:nth-child(2)) { transition-delay: 0.1s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand .brand-rays path { transition: none !important; }
+}
 .brand { gap: 9px; }
 html[data-mode="dark"] .brand-logo { filter: drop-shadow(0.8px 0 #FFF5EA) drop-shadow(-0.8px 0 #FFF5EA) drop-shadow(0 0.8px #FFF5EA) drop-shadow(0 -0.8px #FFF5EA); }
 html[data-logo="pig"] .brand-logo { margin-top: -5px; }
