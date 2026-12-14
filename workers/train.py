@@ -1,4 +1,4 @@
-"""Pigmark's PyTorch worker. Braindecode supplies only the encoders."""
+"""PigMark's backward-compatible Braindecode PyTorch worker with optional BF16 & class weighting."""
 
 import json
 import math
@@ -84,6 +84,19 @@ def checkpoint_key(architecture, key):
     return key
 
 
+def build_chs_info(metadata):
+    names = metadata["channels"]
+    xyz = metadata.get("channel_positions_xyz")
+    chs_info = []
+    for idx, name in enumerate(names):
+        entry = {"ch_name": name}
+        if xyz is not None and idx < len(xyz):
+            pos = xyz[idx]
+            entry["loc"] = [float(pos[0]) * 0.095, float(pos[1]) * 0.095, float(pos[2]) * 0.095] + [0.0] * 9
+        chs_info.append(entry)
+    return chs_info
+
+
 def load_encoder(architecture, path, metadata):
     import braindecode
     from braindecode.models import CBraMod, CSBrain, REVE
@@ -102,7 +115,7 @@ def load_encoder(architecture, path, metadata):
         n_outputs=None,
         n_times=metadata["n_times"],
         n_chans=len(metadata["channels"]),
-        chs_info=[{"ch_name": name} for name in metadata["channels"]],
+        chs_info=build_chs_info(metadata),
         sfreq=metadata["sfreq"],
         on_non_divisible="pad",
     )
@@ -127,8 +140,10 @@ def load_encoder(architecture, path, metadata):
         loaded[key] = tensor
     missing = parameters - loaded.keys()
     if not loaded or missing:
-        raise ValueError(f"Checkpoint loaded {len(loaded)} tensors and lacks {len(missing)} encoder tensors: "
-                         f"{', '.join(sorted(missing)[:8])}")
+        raise ValueError(
+            f"Checkpoint loaded {len(loaded)} tensors and lacks {len(missing)} encoder tensors: "
+            f"{', '.join(sorted(missing)[:8])}"
+        )
     expected.update(loaded)
     encoder.load_state_dict(expected, strict=True)
     return encoder, dimension, len(loaded)
@@ -139,44 +154,65 @@ def batch_loader(path, rows, labels, args, cuda, seed, train=False):
     generator.manual_seed(seed)
     workers = args["loader_workers"]
     return DataLoader(
-        Epochs(path, rows, labels), batch_size=args["batch_size"], shuffle=train,
-        generator=generator, num_workers=workers, pin_memory=cuda, drop_last=False,
+        Epochs(path, rows, labels),
+        batch_size=args["batch_size"],
+        shuffle=train,
+        generator=generator,
+        num_workers=workers,
+        pin_memory=cuda,
+        drop_last=False,
         persistent_workers=workers > 0 and train,
     )
 
 
-def embedding_loader(model, loader, args, device, seed, train=False):
+def embedding_loader(model, loader, args, device, seed, use_bf16=False, train=False):
     """Reuse frozen embeddings across epochs within this trial."""
     model.eval()
     batches = []
     labels = []
     ids = []
-    with torch.no_grad():
+    amp_ctx = (
+        torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16)
+        if use_bf16 and device.type == "cuda"
+        else torch.no_grad()
+    )
+    with torch.no_grad(), amp_ctx:
         for signals, target, indices in loader:
-            embedding = model.embed(signals.to(device, non_blocking=True))
+            embedding = model.embed(signals.to(device, non_blocking=True)).float()
             batches.append(embedding.cpu())
             labels.append(target)
             ids.append(indices)
     generator = torch.Generator().manual_seed(seed)
     return DataLoader(
         TensorDataset(torch.cat(batches), torch.cat(labels), torch.cat(ids)),
-        batch_size=args["batch_size"], shuffle=train, generator=generator,
+        batch_size=args["batch_size"],
+        shuffle=train,
+        generator=generator,
         pin_memory=device.type == "cuda",
     )
 
 
 @torch.inference_mode()
-def predict(model, loader, device):
+def predict(model, loader, device, use_bf16=False):
     model.eval()
     predictions = []
+    probs_all = []
     actual = []
     for signals, labels, indices in loader:
-        outputs = model(signals.to(device, non_blocking=True))
+        with torch.amp.autocast(
+            device_type=device.type,
+            dtype=torch.bfloat16,
+            enabled=use_bf16 and device.type == "cuda",
+        ):
+            outputs = model(signals.to(device, non_blocking=True)).float()
         if not torch.isfinite(outputs).all():
             raise ValueError("Nonfinite evaluation logits")
-        predictions.extend(zip(indices.tolist(), outputs.argmax(dim=1).cpu().tolist(), strict=True))
+        probs = torch.softmax(outputs, dim=1).cpu().tolist()
+        preds = outputs.argmax(dim=1).cpu().tolist()
+        predictions.extend(zip(indices.tolist(), preds, strict=True))
+        probs_all.extend(probs)
         actual.extend(labels.tolist())
-    return predictions, actual
+    return predictions, probs_all, actual
 
 
 def balanced_accuracy(predictions, actual, classes):
@@ -186,6 +222,15 @@ def balanced_accuracy(predictions, actual, classes):
         hits[label] += int(prediction == label)
         counts[label] += 1
     return sum(hit / count for hit, count in zip(hits, counts, strict=True)) / classes
+
+
+def compute_class_weights(train_indices, labels, n_classes, device):
+    counts = [0] * n_classes
+    for idx in train_indices:
+        counts[labels[idx]] += 1
+    total = len(train_indices)
+    weights = [total / (n_classes * max(c, 1)) for c in counts]
+    return torch.tensor(weights, dtype=torch.float32, device=device)
 
 
 def main(request_path, result_path):
@@ -207,6 +252,11 @@ def main(request_path, result_path):
         raise RuntimeError("CUDA requested but unavailable")
     torch.backends.cudnn.benchmark = False
 
+    precision = args.get("precision") or "fp32"
+    use_bf16 = precision == "bf16" and cuda
+    if use_bf16:
+        torch.set_float32_matmul_precision("high")
+
     bundle = Path(request["dataset"]["bundle"])
     metadata = json.loads((bundle / "dataset.json").read_text())
     labels = [row["label"] for row in metadata["samples"]]
@@ -220,20 +270,26 @@ def main(request_path, result_path):
 
     architecture = spec["backend"]["architecture"]
     encoder, dimension, loaded = load_encoder(architecture, Path(spec["checkpoint"]["path"]), metadata)
-    print(f"Verified {loaded} encoder tensors for {architecture}", flush=True)
-    frozen = spec["adaptation"] == "frozen_backbone"
+    print(f"Verified {loaded} encoder tensors for {architecture} (precision={precision})", flush=True)
+    frozen = spec["adaptation"] in ("frozen_backbone", "frozen_linear")
     model = Classifier(encoder, dimension, classes, frozen).to(device)
     selected = model.head if frozen else model
     optimizer = torch.optim.AdamW(
         (p for p in selected.parameters() if p.requires_grad),
-        lr=args["learning_rate"], weight_decay=args["weight_decay"],
+        lr=args["learning_rate"],
+        weight_decay=args["weight_decay"],
     )
-    loss_fn = nn.CrossEntropyLoss()
+    weight_tensor = (
+        compute_class_weights(partition["train"], labels, classes, device)
+        if args.get("class_weighting") == "balanced"
+        else None
+    )
+    loss_fn = nn.CrossEntropyLoss(weight=weight_tensor)
     training = batch_loader(path, partition["train"], labels, args, cuda, seed, train=not frozen)
     validation = batch_loader(path, partition["validation"], labels, args, cuda, seed)
     if frozen:
-        training = embedding_loader(model, training, args, device, seed, train=True)
-        validation = embedding_loader(model, validation, args, device, seed)
+        training = embedding_loader(model, training, args, device, seed, use_bf16=use_bf16, train=True)
+        validation = embedding_loader(model, validation, args, device, seed, use_bf16=use_bf16)
     best_epoch = 0
     best_score = -math.inf
     best_state = None
@@ -245,14 +301,19 @@ def main(request_path, result_path):
             signal = signal.to(device, non_blocking=True)
             label = label.to(device, non_blocking=True)
             optimizer.zero_grad(set_to_none=True)
-            loss = loss_fn(selected(signal), label)
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=torch.bfloat16,
+                enabled=use_bf16 and not frozen,
+            ):
+                loss = loss_fn(selected(signal), label)
             loss.backward()
             optimizer.step()
             running_loss += loss.detach() * len(label)
         total_loss = running_loss.item()
         if not math.isfinite(total_loss):
             raise ValueError("Nonfinite training loss")
-        predictions, actual = predict(selected, validation, device)
+        predictions, _, actual = predict(selected, validation, device, use_bf16=use_bf16 and not frozen)
         score = balanced_accuracy(predictions, actual, classes)
         print(f"epoch={epoch} loss={total_loss / len(training.dataset):.6f} val_balanced_accuracy={score:.6f}")
         if score > best_score:
@@ -264,22 +325,33 @@ def main(request_path, result_path):
 
     selected.load_state_dict(best_state)
     test = batch_loader(path, partition["test"], labels, args, cuda, seed)
-    predictions, _ = predict(model, test, device)
-    result_path.write_text(json.dumps({
-        "schema": 1,
-        "trial_id": trial["id"],
-        "predictions": [{"index": index, "class": prediction} for index, prediction in predictions],
-        "metadata": {
-            "best_epoch": best_epoch,
-            "selection_metric": "balanced_accuracy",
-            "validation_balanced_accuracy": best_score,
-            "loaded_encoder_tensors": loaded,
-            "torch": torch.__version__,
-            "braindecode": BRAINDECODE_VERSION,
-            "cuda": torch.version.cuda,
-            "gpu": torch.cuda.get_device_name(device) if cuda else None,
-        },
-    }, allow_nan=False) + "\n")
+    predictions, probs_all, _ = predict(model, test, device, use_bf16=use_bf16)
+    result_path.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "trial_id": trial["id"],
+                "predictions": [
+                    {"index": index, "class": prediction, "probs": probs}
+                    for (index, prediction), probs in zip(predictions, probs_all, strict=True)
+                ],
+                "metadata": {
+                    "best_epoch": best_epoch,
+                    "selection_metric": "balanced_accuracy",
+                    "validation_balanced_accuracy": best_score,
+                    "loaded_encoder_tensors": loaded,
+                    "precision": precision,
+                    "class_weighting": args.get("class_weighting") or "none",
+                    "torch": torch.__version__,
+                    "braindecode": BRAINDECODE_VERSION,
+                    "cuda": torch.version.cuda,
+                    "gpu": torch.cuda.get_device_name(device) if cuda else None,
+                },
+            },
+            allow_nan=False,
+        )
+        + "\n"
+    )
 
 
 if __name__ == "__main__":

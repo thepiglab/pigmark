@@ -39,8 +39,20 @@ struct Model {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Backend {
-    Braindecode { architecture: Architecture },
-    Command { argv: Vec<String>, revision: String },
+    Braindecode {
+        architecture: Architecture,
+    },
+    Command {
+        argv: Vec<String>,
+        revision: String,
+    },
+    Adapter {
+        script: PathBuf,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        runner: Option<PathBuf>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        native_view: Option<String>,
+    },
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -49,6 +61,9 @@ pub enum Architecture {
     ReveBase,
     Cbramod,
     Csbrain,
+    Peeg,
+    Labram,
+    Eegpt,
 }
 
 #[derive(Deserialize)]
@@ -63,15 +78,47 @@ struct Benchmark {
 pub enum Adaptation {
     FullFinetune,
     FrozenBackbone,
+    FrozenLinear,
+    FrozenRich,
+    DeployStream,
+    CausalOnlineEa,
+    RecordingEa,
 }
 
-#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Overlap {
     #[default]
     Unknown,
     NoneKnown,
     Known,
+    PartialTueg,
+}
+
+impl Overlap {
+    pub fn is_clean(self) -> bool {
+        matches!(self, Self::NoneKnown)
+    }
+
+    pub fn is_contaminated(self) -> bool {
+        matches!(self, Self::Known | Self::PartialTueg)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Precision {
+    #[default]
+    Fp32,
+    Bf16,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClassWeighting {
+    #[default]
+    None,
+    Balanced,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -84,6 +131,10 @@ pub struct Training {
     pub weight_decay: f64,
     #[serde(default)]
     pub patience: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub precision: Option<Precision>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class_weighting: Option<ClassWeighting>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -103,6 +154,10 @@ pub struct Dataset {
     pub n_times: usize,
     pub classes: Vec<String>,
     pub samples: Vec<Sample>,
+    #[serde(default)]
+    pub channel_positions_xyz: Option<Vec<[f32; 3]>>,
+    #[serde(default)]
+    pub task_type: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -112,6 +167,16 @@ pub struct Sample {
     pub session: String,
     pub run: String,
     pub label: usize,
+    #[serde(default)]
+    pub soft_label: Option<Vec<f64>>,
+    #[serde(default)]
+    pub target: Option<f64>,
+    #[serde(default)]
+    pub recording_id: Option<String>,
+    #[serde(default)]
+    pub start_sec: Option<f64>,
+    #[serde(default)]
+    pub duration_sec: Option<f64>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -188,7 +253,7 @@ fn hex(bytes: &[u8]) -> String {
     output
 }
 
-fn sha256(bytes: &[u8]) -> String {
+pub fn sha256(bytes: &[u8]) -> String {
     hex(digest(&SHA256, bytes).as_ref())
 }
 
@@ -286,6 +351,11 @@ fn validate(config: &Config) -> Result<()> {
                 argv.first().is_some_and(|value| !value.trim().is_empty())
                     && !revision.trim().is_empty(),
                 "command and revision required for {}",
+                model.id
+            ),
+            Backend::Adapter { script, .. } => ensure!(
+                !script.as_os_str().is_empty(),
+                "adapter script required for {}",
                 model.id
             ),
         }
@@ -407,26 +477,40 @@ pub fn verify_data(data: &DataRef) -> Result<Dataset> {
     dataset_metadata(&data.bundle)
 }
 
+/// Stratified deterministic subject fold assignment.
+///
+/// Groups subjects by their class-presence profile (so imbalanced clinical cohorts like Siena,
+/// CHB-MIT, ADFTD, and TUAB distribute minority-class patients evenly across folds) and sorts
+/// deterministically within each stratum by SHA-256(`"{seed}:{subject}"`).
 fn assign_folds(dataset: &Dataset, count: u32, seed: u32) -> Result<BTreeMap<&str, u32>> {
-    let mut subjects: Vec<&str> = dataset
-        .samples
-        .iter()
-        .map(|sample| sample.subject.as_str())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
+    let mut subj_classes: BTreeMap<&str, BTreeSet<usize>> = BTreeMap::new();
+    for sample in &dataset.samples {
+        subj_classes
+            .entry(sample.subject.as_str())
+            .or_default()
+            .insert(sample.label);
+    }
     ensure!(
-        subjects.len() >= count as usize,
+        subj_classes.len() >= count as usize,
         "{} has {} subjects for {count} folds",
         dataset.dataset,
-        subjects.len()
+        subj_classes.len()
     );
-    subjects
-        .sort_by_cached_key(|subject| (sha256(format!("{seed}:{subject}").as_bytes()), *subject));
+    let mut subjects: Vec<(&str, Vec<usize>)> = subj_classes
+        .into_iter()
+        .map(|(s, set)| (s, set.into_iter().collect()))
+        .collect();
+    subjects.sort_by_cached_key(|(subject, profile)| {
+        (
+            profile.clone(),
+            sha256(format!("{seed}:{subject}").as_bytes()),
+            *subject,
+        )
+    });
     Ok(subjects
         .into_iter()
         .enumerate()
-        .map(|(i, subject)| (subject, (i % count as usize) as u32 + 1))
+        .map(|(i, (subject, _))| (subject, (i % count as usize) as u32 + 1))
         .collect())
 }
 
@@ -532,8 +616,23 @@ pub fn create(config_path: &Path, output: &Path) -> Result<usize> {
             })
             .transpose()?;
         let mut backend = model.backend;
-        if let Backend::Command { argv, .. } = &mut backend {
-            argv[0] = configured_program(base, &argv[0])?;
+        match &mut backend {
+            Backend::Command { argv, .. } => {
+                argv[0] = configured_program(base, &argv[0])?;
+            }
+            Backend::Adapter { script, runner, .. } => {
+                *script = base
+                    .join(&script)
+                    .canonicalize()
+                    .with_context(|| format!("resolving adapter {}", script.display()))?;
+                if let Some(r) = runner {
+                    *r = base
+                        .join(&r)
+                        .canonicalize()
+                        .with_context(|| format!("resolving runner {}", r.display()))?;
+                }
+            }
+            Backend::Braindecode { .. } => {}
         }
         for benchmark in &config.benchmarks {
             let data = &datasets[&benchmark.id];
