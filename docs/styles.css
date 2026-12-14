@@ -451,6 +451,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .node circle { stroke: var(--ink); stroke-width: 1.4; }
 .node b { font-size: 16px; font-weight: 620; letter-spacing: -0.01em; }
 .node p { margin: 3px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.flow [data-tip] { cursor: help; }
 .link { position: relative; height: 1px; background: var(--ink); }
 .link::after {
   content: ""; position: absolute; top: -2px; left: 0; width: 5px; height: 5px; border-radius: 50%;
@@ -603,7 +604,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lbtable th.num .ar { margin: 0 5px 0 0; }
 .lbtable :is(.ci-h, .f-h, .f-td) { text-align: center; }
 .tip {
-  position: fixed; z-index: 60; pointer-events: none; width: max-content; max-width: min(270px, calc(100vw - 16px)); padding: 8px 11px;
+  position: fixed; z-index: 60; pointer-events: none; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 8px 11px;
   background: var(--ink); color: var(--surface); border-radius: var(--r); font: 450 12.5px/1.4 var(--font-ui);
 }
 .tip[hidden] { display: none; }

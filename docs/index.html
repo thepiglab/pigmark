@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=1797287982" />
-  <link rel="stylesheet" href="./themes.css?v=1797287982" />
+  <link rel="stylesheet" href="./styles.css?v=1797288131" />
+  <link rel="stylesheet" href="./themes.css?v=1797288131" />
   <script>
     // a returning visitor's light/dark choice, before first paint
     try { if (localStorage.getItem('pigmark-mode') === 'dark') Object.assign(document.documentElement.dataset, { mode: 'dark', palette: 'soil' }); } catch (e) {}
@@ -222,12 +222,12 @@
         </header>
 
         <div class="flow">
-          <div class="node">
+          <div class="node" data-tip="Each recording is band-pass filtered to remove slow drift and high-frequency noise, then cut into short windows.">
             <svg viewBox="0 0 73 43" aria-hidden="true"><path d="M0 10h8l3-6 4 12 4-9 3 3h10l3-7 4 13 4-9 3 3h9l3-5 4 8 3-3h8M0 32h6l4-5 4 11 4-12 4 9 3-3h9l4-7 4 12 4-8 3 3h8l4-6 4 9 3-3h5"/></svg>
             <div><b>Recordings</b><p>26 tasks, filtered and resampled to 200 Hz</p></div>
           </div>
           <div class="link" aria-hidden="true"></div>
-          <div class="node">
+          <div class="node" data-tip="People are split into 5 groups. Each group takes one turn as the test set, so every score comes from people left out of training.">
             <svg viewBox="0 0 73 43" aria-hidden="true"><rect x="0" y="0" width="13" height="7" class="on"/><rect x="15" y="0" width="13" height="7"/><rect x="30" y="0" width="13" height="7"/><rect x="45" y="0" width="13" height="7"/><rect x="60" y="0" width="13" height="7"/><rect x="0" y="9" width="13" height="7"/><rect x="15" y="9" width="13" height="7" class="on"/><rect x="30" y="9" width="13" height="7"/><rect x="45" y="9" width="13" height="7"/><rect x="60" y="9" width="13" height="7"/><rect x="0" y="18" width="13" height="7"/><rect x="15" y="18" width="13" height="7"/><rect x="30" y="18" width="13" height="7" class="on"/><rect x="45" y="18" width="13" height="7"/><rect x="60" y="18" width="13" height="7"/><rect x="0" y="27" width="13" height="7"/><rect x="15" y="27" width="13" height="7"/><rect x="30" y="27" width="13" height="7"/><rect x="45" y="27" width="13" height="7" class="on"/><rect x="60" y="27" width="13" height="7"/><rect x="0" y="36" width="13" height="7"/><rect x="15" y="36" width="13" height="7"/><rect x="30" y="36" width="13" height="7"/><rect x="45" y="36" width="13" height="7"/><rect x="60" y="36" width="13" height="7" class="on"/></svg>
             <div><b>5 folds</b><p>Nobody is in both training and test</p></div>
           </div>
@@ -236,16 +236,16 @@
             <path d="M0 50C30 50 30 12.5 60 12.5"/><path d="M0 50C30 50 30 37.5 60 37.5"/><path d="M0 50C30 50 30 62.5 60 62.5"/><path d="M0 50C30 50 30 87.5 60 87.5"/><path class="pulse" d="M0 50C30 50 30 12.5 60 12.5"/><path class="pulse" d="M0 50C30 50 30 37.5 60 37.5"/><path class="pulse" d="M0 50C30 50 30 62.5 60 62.5"/><path class="pulse" d="M0 50C30 50 30 87.5 60 87.5"/>
           </svg>
           <div class="tracks">
-            <div class="track"><b>T1</b><div><span>Frozen Linear</span><em>How much a simple readout finds</em></div><p class="blocks"><i>Model</i><i class="on">Linear</i></p></div>
-            <div class="track"><b>T2</b><div><span>Attentive+SPD</span><em>How much a stronger readout finds</em></div><p class="blocks"><i>Model</i><i class="on">Attention + SPD</i></p></div>
-            <div class="track"><b>T3</b><div><span>5-Fold E2E</span><em>The best score it can reach</em></div><p class="blocks"><i class="on">Model</i><i class="on">Head</i></p></div>
-            <div class="track"><b>T4</b><div><span>Causal Online</span><em>How well it works live, with no look ahead</em></div><p class="blocks"><i>Model</i><i class="on">Linear</i></p></div>
+            <div class="track" data-tip-of="T1_frozen_linear"><b>T1</b><div><span>Frozen Linear</span><em>How much a simple readout finds</em></div><p class="blocks"><i data-tip="The pretrained model with its weights locked. It only turns EEG into embeddings.">Model</i><i class="on" data-tip="One linear layer that turns an embedding into a prediction.">Linear</i></p></div>
+            <div class="track" data-tip-of="T2_frozen_rich"><b>T2</b><div><span>Attentive+SPD</span><em>How much a stronger readout finds</em></div><p class="blocks"><i data-tip="The pretrained model with its weights locked. It only turns EEG into embeddings.">Model</i><i class="on" data-tip="SPD stands for symmetric positive definite, the kind of matrix a covariance is. Only its diagonal is used here: the log-variance of each feature across the window.">Attention + SPD</i></p></div>
+            <div class="track" data-tip-of="T3_finetune_e2e"><b>T3</b><div><span>5-Fold E2E</span><em>How well it does fully trained</em></div><p class="blocks"><i class="on" data-tip="The pretrained model, with all of its weights updated on the task.">Model</i><i class="on" data-tip="A new output layer that turns the embedding into a prediction.">Head</i></p></div>
+            <div class="track" data-tip-of="T4_deploy_causal"><b>T4</b><div><span>Causal Online</span><em>How well it adapts as data streams in</em></div><p class="blocks"><i data-tip="The pretrained model with its weights locked. It only turns EEG into embeddings.">Model</i><i class="on" data-tip="One linear layer that turns an embedding into a prediction.">Linear</i></p></div>
           </div>
           <svg class="fork" viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 12.5C30 12.5 30 50 60 50"/><path d="M0 37.5C30 37.5 30 50 60 50"/><path d="M0 62.5C30 62.5 30 50 60 50"/><path d="M0 87.5C30 87.5 30 50 60 50"/><path class="pulse" d="M0 12.5C30 12.5 30 50 60 50"/><path class="pulse" d="M0 37.5C30 37.5 30 50 60 50"/><path class="pulse" d="M0 62.5C30 62.5 30 50 60 50"/><path class="pulse" d="M0 87.5C30 87.5 30 50 60 50"/>
           </svg>
           <div class="link link-v" aria-hidden="true"></div>
-          <div class="node">
+          <div class="node" data-tip="AUROC for two-class tasks and balanced accuracy for the rest, averaged over the folds and then over the tasks.">
             <svg viewBox="0 0 73 43" aria-hidden="true"><path d="M10 21.5h53M10 15v13M63 15v13"/><circle cx="36.5" cy="21.5" r="6.5"/></svg>
             <div><b>Score</b><p>Average over tasks, with a 95% interval</p></div>
           </div>
@@ -354,7 +354,7 @@
     </div>
   </footer>
 
-  <script src="./theme.js?v=1797287982" defer></script>
-  <script src="./app.js?v=1797287982" defer></script>
+  <script src="./theme.js?v=1797288131" defer></script>
+  <script src="./app.js?v=1797288131" defer></script>
 </body>
 </html>

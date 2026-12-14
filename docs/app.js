@@ -1982,10 +1982,10 @@
     vram: 'Most GPU memory used at any point while fine-tuning (T3).',
     lat: 'Median time to process a single EEG window on its own, as in live use. Lower is faster.',
     tput: 'Hours of EEG processed per minute of GPU time. Higher is faster.',
-    T1_frozen_linear: 'The model stays frozen, and a simple linear classifier is trained on its embeddings.',
-    T2_frozen_rich: 'The model stays frozen, and a stronger head (attentive pooling + SPD) is trained on all of its tokens.',
-    T3_finetune_e2e: 'The whole model is fine-tuned on each task, with 5-fold cross-validation.',
-    T4_deploy_causal: 'The model stays frozen and is scored as if live, adapting only to data it has already seen.',
+    T1_frozen_linear: 'The model stays frozen. Its embeddings are averaged into one vector per window, and a single linear layer is trained to classify them.',
+    T2_frozen_rich: 'The model stays frozen. A small trained network picks out the most useful parts of each window (attention) and also sees how much each feature varies across it (SPD).',
+    T3_finetune_e2e: 'E2E means end to end: every weight in the model is trained on the task, along with a new output layer.',
+    T4_deploy_causal: "Nothing is masked: the frozen model sees each window whole. Windows come in time order, and each one is normalized using only that person's data so far, never later windows.",
     all: 'Average over every task.',
     clean_core: 'Only tasks with no known overlap with the data a model was pretrained on, so the number of tasks varies by model.',
   };
@@ -2037,6 +2037,7 @@
   function bindTips() {
     const tip = document.body.appendChild(document.createElement('div'));
     tip.className = 'tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+    document.querySelectorAll('[data-tip-of]').forEach((el) => { el.dataset.tip = LB_TIPS[el.dataset.tipOf]; }); // How we test and the leaderboard share their wording
     let cur = null, to = 0, off = 0, last = 0, touch = false;
     const hide = () => { clearTimeout(to); clearTimeout(off); if (!tip.hidden) last = performance.now(); tip.hidden = true; cur = null; };
     const show = (text, r) => {
@@ -2069,7 +2070,7 @@
       const el = touch && e.target.closest && e.target.closest('[data-tip]');
       if (!el || !el.dataset.tip) return;
       show(el.dataset.tip, textBox(el));
-      off = setTimeout(hide, 3500);
+      off = setTimeout(hide, Math.max(3500, el.dataset.tip.length * 50)); // long notes need longer to read
     }, true);
     window.addEventListener('scroll', hide, { passive: true, capture: true });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
