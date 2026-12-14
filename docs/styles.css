@@ -596,18 +596,27 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-tip .gl circle, .lb-tip .gl rect, .lb-tip .gl path { stroke: var(--surface); }
 .lb-tip .gl circle[fill="#17150F"], .lb-tip .gl rect { fill: var(--surface); }
 
-.lb-table-wrap { margin-top: 44px; --ci-w: 256px; }
+.lb-table-wrap { margin-top: 44px; --ci-w: 216px; }
 @media (max-width: 1279px) { .lb-table-wrap { --ci-w: 200px; } }
 .lbtable { table-layout: fixed; width: 100%; min-width: 1200px; }
 .lbtable col.c-rk { width: 38px; }
 .lbtable col.c-mdl { width: 218px; }
 .lbtable col.c-ci { width: calc(var(--ci-w) + 24px); }
-.lbtable col.c-sc { width: 112px; }
+.lbtable col.c-sc { width: 134px; }
 .lbtable col.c-p { width: 108px; }
-.lbtable col.c-f { width: 60px; }
+.lbtable col.c-f { width: 78px; }
 .lbtable col.c-par { width: 96px; }
 .lbtable col.c-sys { width: 100px; }
-.lbtable th { vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 12px 8px; letter-spacing: 0.06em; }
+.lbtable th { vertical-align: middle; white-space: nowrap; padding: 13px 8px; letter-spacing: 0.06em; }
+.lbtable th:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -3px; }
+.lbtable .ar { font-style: normal; font-size: 8px; letter-spacing: 0; margin-left: 5px; color: var(--ink); vertical-align: 1px; }
+.lbtable th.num .ar { margin: 0 5px 0 0; }
+.lbtable :is(.ci-h, .f-h, .f-td) { text-align: center; }
+.tip {
+  position: fixed; z-index: 60; pointer-events: none; width: max-content; max-width: min(270px, calc(100vw - 16px)); padding: 8px 11px;
+  background: var(--ink); color: var(--surface); border-radius: var(--r); font: 450 12.5px/1.4 var(--font-ui);
+}
+.tip[hidden] { display: none; }
 .lbtable td { padding: 9px 8px; overflow: hidden; text-overflow: ellipsis; }
 .lbtable th.ci-h, .lbtable td.ci-td { padding-left: 12px; padding-right: 12px; }
 .lbtable tbody tr.hover { background: var(--surface); }
@@ -617,14 +626,12 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lbtable tbody tr:hover .sticky-1, .lbtable tbody tr:hover .sticky-2, .lbtable tbody tr.active .sticky-1, .lbtable tbody tr.active .sticky-2, .lbtable tbody tr.hover .sticky-1, .lbtable tbody tr.hover .sticky-2 { background: var(--surface); }
 .lbtable tbody tr.active .sticky-1 { box-shadow: inset 3px 0 0 var(--accent); }
 .lbtable .rk { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); text-align: left; }
+.lbtable .sticky-1 { text-align: left; }
 .lbtable .rk.first { color: var(--ink); font-weight: 600; }
 .mdl { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .mdl > div { min-width: 0; }
 .mdl b { display: block; font-size: 14px; font-weight: 600; color: var(--ink); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mdl code { display: block; font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ci-h { position: relative; padding-bottom: 26px !important; overflow: visible !important; }
-.ci-ticks { position: absolute; left: 12px; width: var(--ci-w); bottom: 7px; height: 12px; }
-.ci-ticks i { position: absolute; transform: translateX(-50%); font-style: normal; font-size: 10px; letter-spacing: 0; color: var(--ink-4); }
 .ci-td { position: relative; }
 .ci { position: relative; width: var(--ci-w); height: 14px; }
 .ci-bar { position: absolute; top: 6px; height: 2px; background: var(--ink); }
@@ -635,9 +642,9 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .ci.is-ours .ci-mean { background: var(--ours); box-shadow: 0 0 0 1px var(--ours-edge); }
 .ci.is-base .ci-mean { background: var(--accent); }
 .ci.partial .ci-mean { background: var(--bg); border: 2px solid var(--ink); }
-.ci-num { white-space: nowrap; }
+.ci-num { display: inline-grid; grid-template-columns: 46px 68px; align-items: baseline; white-space: nowrap; } /* the header uses the same two columns */
 .ci-num b { font-weight: 600; color: var(--ink); font-size: 14px; font-feature-settings: "tnum"; }
-.ci-num small { margin-left: 6px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); }
+.ci-num small { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); }
 .sc-td .chip-n { display: inline-block; margin-top: 3px; }
 .chip-n { font-family: var(--font-mono); font-size: 10px; color: var(--ink-2); border: 1px solid var(--rule-2); border-radius: var(--r); padding: 0 5px; }
 .chip-n.plain { color: var(--ink-3); border-style: dotted; }

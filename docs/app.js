@@ -1971,6 +1971,25 @@
   ];
   const FAMILY_SHAPE = { 'pEEG-Omni': 'dot', 'pEEG-v9.4-Omni': 'dot', 'pEEG-SSL': 'ring', 'pEEG-Sphere': 'diamond', 'External-FM': 'square', Classical: 'triangle' };
   const REF_ID = 'reve_large';
+  // one-line explanations, shown on hover (bindTips)
+  const LB_TIPS = {
+    score: 'Average score across tasks (dot) with its 95% confidence interval (bar). Further right is better.',
+    mean: 'Average score across tasks, out of 100: AUROC for two-class tasks, balanced accuracy for the rest.',
+    ci: 'The range the true average most likely falls in, based on the spread between cross-validation folds.',
+    p: 'Paired Wilcoxon test against REVE-Large across tasks. Below 0.05, the difference is unlikely to be chance.',
+    fields: 'Average score in each of the four fields. Hover a bar for its value.',
+    params: 'Size of the model, in millions of parameters.',
+    hours: 'Wall-clock time to run the whole benchmark on an NVIDIA B200. Models still waiting on T3 count only the tracks finished so far.',
+    vram: 'Most GPU memory used at any point while fine-tuning (T3).',
+    lat: 'Median time to process a single EEG window on its own, as in live use. Lower is faster.',
+    tput: 'Hours of EEG processed per minute of GPU time. Higher is faster.',
+    T1_frozen_linear: 'The model stays frozen, and a simple linear classifier is trained on its embeddings.',
+    T2_frozen_rich: 'The model stays frozen, and a stronger head (attentive pooling + SPD) is trained on all of its tokens.',
+    T3_finetune_e2e: 'The whole model is fine-tuned on each task, with 5-fold cross-validation.',
+    T4_deploy_causal: 'The model stays frozen and is scored as if live, adapting only to data it has already seen.',
+    all: 'Average over every task.',
+    clean_core: 'Only tasks with no known overlap with the data a model was pretrained on, so the number of tasks varies by model.',
+  };
   const BASE_ID = 'classical_bandpower'; // the no-learning baseline; with no parameters it has no place on the Params axis, so there it is a line
   const LB = { data: null, models: [], track: 'T3_finetune_e2e', scope: 'all', x: 'hours', suite: 'full', mxSort: null, scale: null, hover: null, sel: null, sort: { key: 'mean', dir: -1 }, pos: new Map(), anim: 0, built: false };
 
@@ -2015,6 +2034,48 @@
   }
   const glyphSvg = (family, size = 11) => `<svg class="gl" width="${size}" height="${size}" viewBox="${-size / 2} ${-size / 2} ${size} ${size}" aria-hidden="true">${glyph(family, size / 2 - 1)}</svg>`;
 
+  // any element with data-tip explains itself on hover, on keyboard focus, or for a moment after a tap
+  function bindTips() {
+    const tip = document.body.appendChild(document.createElement('div'));
+    tip.className = 'tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+    let cur = null, to = 0, off = 0, last = 0, touch = false;
+    const hide = () => { clearTimeout(to); clearTimeout(off); if (!tip.hidden) last = performance.now(); tip.hidden = true; cur = null; };
+    const show = (text, r) => {
+      tip.textContent = text;
+      tip.hidden = false;
+      const w = tip.offsetWidth, h = tip.offsetHeight, vw = document.documentElement.clientWidth;
+      const above = r.top - h - 8 > 8;
+      tip.style.left = `${clamp(r.left + r.width / 2 - w / 2, 8, vw - w - 8)}px`;
+      tip.style.top = `${above ? r.top - h - 8 : r.bottom + 8}px`;
+    };
+    const textBox = (el) => { // the words themselves, not the padding of the cell around them
+      if (el.tagName !== 'TH') return el.getBoundingClientRect();
+      const g = document.createRange(); g.selectNodeContents(el);
+      const r = g.getBoundingClientRect();
+      return r.width ? r : el.getBoundingClientRect();
+    };
+    const enter = (el) => {
+      if (el === cur) return;
+      hide();
+      if (!el || !el.dataset.tip) return;
+      cur = el;
+      to = setTimeout(() => { if (cur === el && el.isConnected) show(el.dataset.tip, textBox(el)); }, performance.now() - last < 250 ? 0 : 90);
+    };
+    document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') enter(e.target.closest ? e.target.closest('[data-tip]') : null); });
+    document.documentElement.addEventListener('pointerleave', hide);
+    document.addEventListener('focusin', (e) => { if (!touch && e.target.matches('[data-tip]:focus-visible')) enter(e.target); });
+    document.addEventListener('focusout', hide);
+    document.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; hide(); }, true);
+    document.addEventListener('click', (e) => { // before the click re-draws the header
+      const el = touch && e.target.closest && e.target.closest('[data-tip]');
+      if (!el || !el.dataset.tip) return;
+      show(el.dataset.tip, textBox(el));
+      off = setTimeout(hide, 3500);
+    }, true);
+    window.addEventListener('scroll', hide, { passive: true, capture: true });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  }
+
   async function initLeaderboard() {
     const sec = $('leaderboard');
     if (!sec) return;
@@ -2040,7 +2101,7 @@
     $('lb-sub').textContent = `${LB.models.length} models · ${nTasks} tasks · ${folds} folds · subject-disjoint${gpus.length ? ` · ${gpus.join(' / ')}` : ''}`;
 
     // controls
-    const segHtml = (items, cur, attr) => items.map(([k, l]) => `<button type="button" role="radio" data-${attr}="${esc(k)}" aria-checked="${k === cur}">${esc(l)}</button>`).join('');
+    const segHtml = (items, cur, attr) => items.map(([k, l]) => `<button type="button" role="radio" data-${attr}="${esc(k)}" data-tip="${esc(LB_TIPS[k] || '')}" aria-checked="${k === cur}">${esc(l)}</button>`).join('');
     const tracks = LB_TRACKS.filter(([k]) => m0.tracks && m0.tracks[k]);
     if (!tracks.find(([k]) => k === LB.track) && tracks.length) LB.track = tracks[0][0];
     $('lb-track').innerHTML = segHtml(tracks, LB.track, 't');
@@ -2063,8 +2124,17 @@
     buildMatrix();
     buildRadar();
     bindScaling();
+    bindTips();
 
     // table interactions
+    $('lb-head').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const i = [...$('lb-head').children].indexOf(e.target);
+      if (i < 0) return;
+      e.preventDefault();
+      e.target.click();
+      $('lb-head').children[i].focus();
+    });
     $('lb-head').addEventListener('click', (e) => {
       const th = e.target.closest('th[data-sort]');
       if (!th) return;
@@ -2789,41 +2859,38 @@
     const rankOrder = rows.slice().sort((a, b) => b.mean - a.mean);
     rankOrder.forEach((r, i) => { r.rank = i + 1; });
     const k = LB.sort.key, d = LB.sort.dir;
-    const val = (r) => (r[k] == null ? (d > 0 ? Infinity : -Infinity) : r[k]);
+    const val = (r) => (r[k] == null || r[k] === -Infinity ? (d > 0 ? Infinity : -Infinity) : r[k]);
     rows.sort((a, b) => { const x = val(a), y = val(b); return x < y ? -d : x > y ? d : a.rank - b.rank; });
 
     // shared CI domain
     const los = rows.filter((r) => r.sc).map((r) => r.sc.lo), his = rows.filter((r) => r.sc).map((r) => r.sc.hi);
     const dLo = Math.floor(Math.min(...los)), dHi = Math.ceil(Math.max(...his));
     const pos = (v) => (100 * (v - dLo)) / (dHi - dLo || 1);
-    const dTicks = niceTicksLin(dLo, dHi, 3).filter((v) => v >= dLo && v <= dHi);
     // field domain
     const fieldsOrder = FIELD_ORDER.filter((f) => LB.models.some((mm) => mm.fields && mm.fields[LB.track] && mm.fields[LB.track][f]));
     const fv = LB.models.flatMap((mm) => fieldsOrder.map((f) => { const z = mm.fields && mm.fields[LB.track] && mm.fields[LB.track][f]; return z && z.mean != null ? z.mean * 100 : null; })).filter((v) => v != null);
     const fLo = Math.min(...fv), fHi = Math.max(...fv);
     const N = fullN();
 
-    const arrow = (key) => (LB.sort.key === key ? (LB.sort.dir > 0 ? ' ▲' : ' ▼') : '');
+    const arrow = (key) => (LB.sort.key === key ? `<i class="ar">${LB.sort.dir > 0 ? '▲' : '▼'}</i>` : '');
     const tbl = $('lb-head').closest('table');
     if (!tbl.querySelector('colgroup')) {
       tbl.insertAdjacentHTML('afterbegin', '<colgroup><col class="c-rk"><col class="c-mdl"><col class="c-ci"><col class="c-sc"><col class="c-p"><col class="c-f"><col class="c-par"><col class="c-sys"><col class="c-sys"><col class="c-sys"></colgroup>');
     }
-    $('lb-head').innerHTML = `
-      <th scope="col" class="num sticky-1">#</th>
-      <th scope="col" data-sort="name" class="sticky-2">Model${arrow('name')}</th>
-      <th scope="col" data-sort="mean" class="ci-h" title="Mean over tasks ×100 (dot) with 95% CI (line)">Score · 95% CI${arrow('mean')}<span class="ci-ticks">${dTicks.map((t) => `<i style="left:${pos(t).toFixed(1)}%">${t}</i>`).join('')}</span></th>
-      <th scope="col" data-sort="mean" class="sc-h">Mean<span class="sm">${arrow('mean')}</span></th>
-      <th scope="col" data-sort="p" class="num" title="Paired Wilcoxon against REVE-Large">p vs REVE-L${arrow('p')}</th>
-      <th scope="col">Fields</th>
-      <th scope="col" data-sort="params" class="num">Params (M)${arrow('params')}</th>
-      <th scope="col" data-sort="hours" class="num">Hours${arrow('hours')}</th>
-      <th scope="col" data-sort="vram" class="num">VRAM (GB)${arrow('vram')}</th>
-      <th scope="col" data-sort="lat" class="num">Latency (ms)${arrow('lat')}</th>`;
+    const th = (key, label, cls = '', tip = '') => `<th scope="col" class="${cls}"${key ? ` data-sort="${key}" tabindex="0"` : ''}${tip ? ` data-tip="${esc(tip)}"` : ''}>${label}</th>`;
+    const num = (key, label) => th(key, `${arrow(key)}${label}`, 'num', LB_TIPS[key]); // arrow first, so the label stays flush with its numbers
+    $('lb-head').innerHTML = th('', '#', 'sticky-1')
+      + th('name', `Model${arrow('name')}`, 'sticky-2')
+      + th('mean', 'Score', 'ci-h', LB_TIPS.score)
+      + th('mean', `<span class="ci-num"><span data-tip="${esc(LB_TIPS.mean)}">Mean${arrow('mean')}</span><span data-tip="${esc(LB_TIPS.ci)}">95% CI</span></span>`, 'sc-h')
+      + num('p', 'p vs REVE-L')
+      + th('', 'Fields', 'f-h', LB_TIPS.fields)
+      + num('params', 'Params (M)') + num('hours', 'Hours') + num('vram', 'VRAM (GB)') + num('lat', 'Latency (ms)');
     $('lb-rows').innerHTML = rows.map((r) => {
       const mm = r.m;
       const isRef = mm.model_id === REF_ID;
       const partial = r.sc && LB.scope === 'all' && r.sc.n < N;
-      const nChip = r.sc && (partial ? `<span class="chip-n" title="Scored on fewer tasks, run pending">†${r.sc.n}/${N}</span>` : LB.scope === 'clean_core' ? `<span class="chip-n plain">n=${r.sc.n}</span>` : '');
+      const nChip = r.sc && (partial ? `<span class="chip-n" data-tip="Scored on fewer tasks; the rest are still running.">†${r.sc.n}/${N}</span>` : LB.scope === 'clean_core' ? `<span class="chip-n plain">n=${r.sc.n}</span>` : '');
       const ci = r.sc ? `<div class="ci${partial ? ' partial' : ''}${isOurs(mm.model_family) ? ' is-ours' : mm.model_id === BASE_ID ? ' is-base' : ''}"><span class="ci-bar" style="left:${pos(r.sc.lo).toFixed(2)}%;width:${(pos(r.sc.hi) - pos(r.sc.lo)).toFixed(2)}%"></span><span class="ci-mean" style="left:${pos(r.sc.mean).toFixed(2)}%"></span></div>` : '—';
       const scTxt = r.sc ? `<span class="ci-num"><b>${r.sc.mean.toFixed(1)}</b><small>${r.sc.lo.toFixed(1)}–${r.sc.hi.toFixed(1)}</small></span>${nChip ? `<br>${nChip}` : ''}<div class="sm" aria-hidden="true">${ci}</div>` : '—';
       const fb = fieldsOrder.map((f) => {
@@ -2831,16 +2898,16 @@
         if (!z || z.mean == null) return '<i class="fb none"></i>';
         const v = z.mean * 100;
         const h = 3 + (19 * (v - fLo)) / (fHi - fLo || 1);
-        return `<i class="fb" style="height:${h.toFixed(1)}px;background:${fieldColor(f)}" title="${esc(f)} · ${v.toFixed(1)}"></i>`;
+        return `<i class="fb" style="height:${h.toFixed(1)}px;background:${fieldColor(f)}" data-tip="${esc(f)} · ${v.toFixed(1)}"></i>`;
       }).join('');
       const pCls = r.p != null && r.p < 0.05 ? 'sig' : 'ns';
       return `<tr data-id="${esc(mm.model_id)}" tabindex="0">
-        <td class="num sticky-1 rk${r.rank === 1 ? ' first' : ''}">${r.rank}</td>
+        <td class="num sticky-1 rk${r.rank === 1 ? ' first' : ''}">${r.sc ? r.rank : '—'}</td>
         <td class="sticky-2"><div class="mdl">${glyphSvg(mm.model_family, 11)}<div><b>${esc(mm.model_name)}</b><code>${esc(mm.arch_type || mm.model_family)}</code></div></div></td>
         <td class="ci-td">${ci}</td>
         <td class="sc-td">${scTxt}</td>
         <td class="num ${pCls}">${isRef ? '<span class="ref">REF</span>' : esc(fmtP(r.p))}</td>
-        <td><span class="fbars">${fb}</span></td>
+        <td class="f-td"><span class="fbars">${fb}</span></td>
         <td class="num">${esc(r.params != null ? (r.params < 1 ? r.params.toFixed(2) : r.params < 10 ? r.params.toFixed(1) : Math.round(r.params).toLocaleString('en-US')) : '—')}</td>
         <td class="num">${esc(r.hours != null ? r.hours.toFixed(1) : '—')}</td>
         <td class="num">${esc(r.vram != null ? r.vram.toFixed(1) : '—')}</td>
