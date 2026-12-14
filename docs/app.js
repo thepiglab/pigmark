@@ -2280,7 +2280,7 @@
     // the baseline's label sits on its line, at whichever end is clearest; the rest then keep off both
     let baseTo = null;
     if (base) {
-      const t = targets.get(base.id), text = `Bandpower ${base.y.toFixed(1)}`, w = textW(text, 11, 600) / 1.08, inner = pw - w - 16;
+      const t = targets.get(base.id), text = 'Bandpower', w = textW(text, 11, 600) / 1.08, inner = pw - w - 16;
       let bestScore = Infinity, x = 0, y = 0;
       [1, 0, 0.75, 0.5, 0.25].forEach((f, fi) => [-11, 11].forEach((dy, di) => {
         const cx = m.l + 8 + f * inner, cy = t.y + dy;
