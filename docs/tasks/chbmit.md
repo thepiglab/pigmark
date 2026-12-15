@@ -14,7 +14,7 @@
 | **Scale** | 983 h · 23 subjects |
 | **Protocols** | Inter-Subj · Continuous |
 | **Primary Metric** | `AUROC / Sens@FA/24h` |
-| **Suites** | Open · Clinical · Full |
+| **Suites** | Lite · Open · Clinical · Full |
 | **License · Access** | ODC-By 1.0 · Open |
 | **Explorer Waveform** | 🟢 **Real**: de-identified excerpt taken from the **train split only** |
 

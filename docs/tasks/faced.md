@@ -14,7 +14,7 @@
 | **Scale** | 62 h · 123 subjects |
 | **Protocols** | Inter-Subj |
 | **Primary Metric** | `Bal. Acc` |
-| **Suites** | Lite · Full |
+| **Suites** | Full |
 | **License · Access** | Tsinghua Academic DUA (Synapse syn50614194) · DUA / Terms |
 | **Explorer Waveform** | 🔷 **Synthetic**: neurophysics-matched illustration (original recordings not redistributed) |
 

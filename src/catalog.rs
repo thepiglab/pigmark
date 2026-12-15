@@ -1,7 +1,7 @@
 //! Declarative PigMark v1.0 benchmark catalog (26 benchmarks across 4 scientific fields).
 //!
 //! Nested suites:
-//! - `lite`:     8 flagship benchmarks across all 4 fields (7 open + 1 DUA rapid CI/screening)
+//! - `lite`:     8 open flagship benchmarks balanced across all 4 fields (2 per field, 2-128 ch)
 //! - `open`:    19 zero-DUA public benchmarks across all 4 fields (2-128 ch, 0.8 s-8 h)
 //! - `clinical`: 10 hospital / ICU / epilepsy / neonatal / wearable benchmarks (5 open + 5 DUA/terms)
 //! - `full`:    26 complete PigMark v1.0 benchmarks (supports up to 256 ch HD-EEG & 500 Hz HFO)
@@ -296,7 +296,7 @@ pub fn catalog() -> Vec<BenchmarkSpec> {
             protocols: vec!["inter_subj".into(), "continuous".into()],
             primary_metric: "auroc".into(),
             secondary_metric: "sens_at_fa24h".into(),
-            in_lite: true,
+            in_lite: false,
             in_open: true,
             in_clinical: true,
             dummy_baseline: 0.50,
@@ -333,7 +333,7 @@ pub fn catalog() -> Vec<BenchmarkSpec> {
             protocols: vec!["inter_subj".into(), "continuous".into()],
             primary_metric: "auroc".into(),
             secondary_metric: "sens_at_fa24h".into(),
-            in_lite: false,
+            in_lite: true,
             in_open: true,
             in_clinical: true,
             dummy_baseline: 0.50,
@@ -407,7 +407,7 @@ pub fn catalog() -> Vec<BenchmarkSpec> {
             protocols: vec!["inter_subj".into(), "continuous".into()],
             primary_metric: "balanced_accuracy".into(),
             secondary_metric: "kappa".into(),
-            in_lite: false,
+            in_lite: true,
             in_open: true,
             in_clinical: true,
             dummy_baseline: 0.25,
@@ -556,7 +556,7 @@ pub fn catalog() -> Vec<BenchmarkSpec> {
             protocols: vec!["inter_subj".into(), "continuous".into()],
             primary_metric: "f1_macro".into(),
             secondary_metric: "balanced_accuracy".into(),
-            in_lite: false,
+            in_lite: true,
             in_open: true,
             in_clinical: false,
             dummy_baseline: 0.20,
@@ -742,7 +742,7 @@ pub fn catalog() -> Vec<BenchmarkSpec> {
             protocols: vec!["inter_subj".into(), "cross_sess".into()],
             primary_metric: "auroc".into(),
             secondary_metric: "balanced_accuracy".into(),
-            in_lite: false,
+            in_lite: true,
             in_open: true,
             in_clinical: false,
             dummy_baseline: 0.50,
@@ -779,7 +779,7 @@ pub fn catalog() -> Vec<BenchmarkSpec> {
             protocols: vec!["inter_subj".into()],
             primary_metric: "balanced_accuracy".into(),
             secondary_metric: "f1_macro".into(),
-            in_lite: true,
+            in_lite: false,
             in_open: true,
             in_clinical: false,
             dummy_baseline: 1.0 / 12.0,
@@ -891,7 +891,7 @@ pub fn catalog() -> Vec<BenchmarkSpec> {
             protocols: vec!["inter_subj".into()],
             primary_metric: "balanced_accuracy".into(),
             secondary_metric: "f1_macro".into(),
-            in_lite: true,
+            in_lite: false,
             in_open: false,
             in_clinical: false,
             dummy_baseline: 1.0 / 9.0,
@@ -1002,7 +1002,7 @@ pub fn catalog() -> Vec<BenchmarkSpec> {
             protocols: vec!["inter_subj".into(), "continuous".into()],
             primary_metric: "balanced_accuracy".into(),
             secondary_metric: "f1_macro".into(),
-            in_lite: true,
+            in_lite: false,
             in_open: true,
             in_clinical: false,
             dummy_baseline: 1.0 / 3.0,

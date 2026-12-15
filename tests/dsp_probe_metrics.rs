@@ -61,8 +61,8 @@ fn catalog_and_suite_counts_match_specification() {
     assert_eq!(lite.len(), 8, "PigMark-Lite must have 8 benchmarks");
     assert_eq!(
         lite.iter().filter(|b| b.access == Access::Open).count(),
-        7,
-        "PigMark-Lite must include 7 open tasks + 1 DUA (faced)"
+        8,
+        "PigMark-Lite must be 100% open (8 open tasks, 2 per field)"
     );
     assert_eq!(open.len(), 19, "PigMark-Open must have 19 benchmarks");
     assert!(open.iter().all(|b| b.access == Access::Open));

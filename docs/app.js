@@ -29,7 +29,7 @@
   };
   const FIELD_FALLBACK = ['#B4283C', '#2340A8', '#0B7A5C', '#C98A0B'];
   const SUITE_NOTE = {
-    lite: 'a fast pass across all four fields',
+    lite: '2 open tasks per field · r = 0.99 vs. Full',
     open: 'every openly downloadable dataset',
     clinical: 'every clinical & ICU task',
     full: 'every task in the benchmark',

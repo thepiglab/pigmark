@@ -14,7 +14,7 @@
 | **Scale** | 10 h · 10 subjects |
 | **Protocols** | Inter-Subj · Cross-Sess |
 | **Primary Metric** | `AUROC / Bal. Acc` |
-| **Suites** | Open · Full |
+| **Suites** | Lite · Open · Full |
 | **License · Access** | CC BY-NC-ND 4.0 · Open |
 | **Explorer Waveform** | 🔷 **Synthetic**: neurophysics-matched illustration (original recordings not redistributed) |
 

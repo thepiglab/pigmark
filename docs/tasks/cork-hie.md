@@ -14,7 +14,7 @@
 | **Scale** | 169 h · 53 subjects |
 | **Protocols** | Inter-Subj · Continuous |
 | **Primary Metric** | `Bal. Acc / QWK` |
-| **Suites** | Open · Clinical · Full |
+| **Suites** | Lite · Open · Clinical · Full |
 | **License · Access** | CC-BY 4.0 · Open |
 | **Explorer Waveform** | 🟢 **Real**: de-identified excerpt taken from the **train split only** |
 

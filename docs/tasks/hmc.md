@@ -14,7 +14,7 @@
 | **Scale** | 1,180 h · 151 subjects |
 | **Protocols** | Inter-Subj · Continuous |
 | **Primary Metric** | `Macro-F1 / Bal. Acc` |
-| **Suites** | Open · Full |
+| **Suites** | Lite · Open · Full |
 | **License · Access** | CC-BY 4.0 · Open |
 | **Explorer Waveform** | 🟢 **Real**: de-identified excerpt taken from the **train split only** |
 

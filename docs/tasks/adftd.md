@@ -14,7 +14,7 @@
 | **Scale** | 20 h · 88 subjects |
 | **Protocols** | Inter-Subj · Continuous |
 | **Primary Metric** | `Bal. Acc / Patient Acc` |
-| **Suites** | Lite · Open · Full |
+| **Suites** | Open · Full |
 | **License · Access** | CC0 1.0 · Open |
 | **Explorer Waveform** | 🟢 **Real**: de-identified excerpt taken from the **train split only** |
 

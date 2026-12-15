@@ -14,7 +14,7 @@
 | **Scale** | 2.5 h · 10 subjects |
 | **Protocols** | Inter-Subj |
 | **Primary Metric** | `Bal. Acc` |
-| **Suites** | Lite · Open · Full |
+| **Suites** | Open · Full |
 | **License · Access** | Public Academic GitHub (No Explicit License) · Open |
 | **Explorer Waveform** | 🔷 **Synthetic**: neurophysics-matched illustration (original recordings not redistributed) |
 

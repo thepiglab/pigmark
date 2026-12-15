@@ -49,7 +49,7 @@
 
 | Suite | Tasks | Hours | Subjects | Open Access | Real Waveforms | Use It For |
 | :-- | :-: | --: | --: | :-: | :-: | :-- |
-| [**Lite**](https://thepiglab.github.io/pigmark/#suite/lite) · [`lite.json`](suites/lite.json) | **8** | 5,024.5 | 3,362 | 7 / 8 | 3 | Fast iteration: 1 flagship per paradigm |
+| [**Lite**](https://thepiglab.github.io/pigmark/#suite/lite) · [`lite.json`](suites/lite.json) | **8** | 7,154 | 3,364 | 8 / 8 | 4 | Fast 100% open pass: 2 per field (r = 0.99 vs. Full) |
 | [**Open**](https://thepiglab.github.io/pigmark/#suite/open) · [`open.json`](suites/open.json) | **19** | 19,230.9 | 3,916 | 19 / 19 | 12 | Fully reproducible, zero paperwork |
 | [**Clinical**](https://thepiglab.github.io/pigmark/#suite/clinical) · [`clinical.json`](suites/clinical.json) | **10** | 16,637 | 6,746 | 5 / 10 | 5 | Hospital, ICU, neonatal & wearable seizure EEG |
 | [**Full**](https://thepiglab.github.io/pigmark/#suite/full) · [`full.json`](suites/full.json) | **26** | 23,012.9 | 10,704 | 19 / 26 | 12 | The complete benchmark: paper results |
@@ -79,10 +79,10 @@ Click a name for its task card · **Waveforms ↗** opens the annotated EEG in t
 | [**TUEV**](docs/tasks/tuev.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/tuev) | Epilepsy & Seizure | 19 | 120 | 448 | 5 s | Bal. Acc / Macro-F1 | `C F` | NEDC TUH EEG Corpus DUA | 🔷 Synthetic |
 | [**TUAB**](docs/tasks/tuab.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/tuab) | Clinical Triage | 19 | 1,140 | 2,329 | 10 s & 5 min | AUROC / Patient AUROC | `C F` | NEDC TUH EEG Corpus DUA | 🔷 Synthetic |
 | [**TUSZ**](docs/tasks/tusz.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/tusz) | Epilepsy & Seizure | 19 | 1,480 | 675 | 10 s & Full Rec | AUROC / Sens@FA/24h | `C F` | NEDC TUH EEG Corpus DUA | 🔷 Synthetic |
-| [**Siena**](docs/tasks/siena.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/siena) | Epilepsy & Seizure | 19 | 128 | 14 | 10 s & Full Rec | AUROC / Sens@FA/24h | `L O C F` | CC-BY 4.0 | 🟢 Real |
-| [**CHB-MIT**](docs/tasks/chbmit.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/chbmit) | Neonatal & Pediatric | 16 | 983 | 23 | 10 s & Full Rec | AUROC / Sens@FA/24h | `O C F` | ODC-By 1.0 | 🟢 Real |
+| [**Siena**](docs/tasks/siena.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/siena) | Epilepsy & Seizure | 19 | 128 | 14 | 10 s & Full Rec | AUROC / Sens@FA/24h | `O C F` | CC-BY 4.0 | 🟢 Real |
+| [**CHB-MIT**](docs/tasks/chbmit.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/chbmit) | Neonatal & Pediatric | 16 | 983 | 23 | 10 s & Full Rec | AUROC / Sens@FA/24h | `L O C F` | ODC-By 1.0 | 🟢 Real |
 | [**Helsinki**](docs/tasks/helsinki.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/helsinki) | Neonatal & Pediatric | 19 | 112 | 79 | 10 s & Full Rec | AUROC / AUPRC | `O C F` | CC-BY 4.0 | 🟢 Real |
-| [**Cork HIE**](docs/tasks/cork-hie.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/cork-hie) | Neonatal & Pediatric | 9 | 169 | 53 | 30 s–5 min | Bal. Acc / QWK | `O C F` | CC-BY 4.0 | 🟢 Real |
+| [**Cork HIE**](docs/tasks/cork-hie.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/cork-hie) | Neonatal & Pediatric | 9 | 169 | 53 | 30 s–5 min | Bal. Acc / QWK | `L O C F` | CC-BY 4.0 | 🟢 Real |
 | [**SeizeIT2**](docs/tasks/seizeit2.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/seizeit2) | Epilepsy & Seizure | 2 | 11,640 | 125 | 10 s & Full Rec | AUROC / Sens@FA/24h | `O C F` | CC0 1.0 | 🟢 Real |
 | [**NMT Triage**](docs/tasks/nmt-abnormal.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/nmt-abnormal) | Clinical Triage | 19 | 625 | 1,073 | 10 s | AUROC / Bal. Acc | `C F` | NMT Clinical Academic Terms (No Redistribution) | 🔷 Synthetic |
 
@@ -91,7 +91,7 @@ Click a name for its task card · **Waveforms ↗** opens the annotated EEG in t
 | Benchmark | Sub-Domain | Ch | Hours | Subj. | Window | Primary Metric | Suites | License | Waveform |
 | :-- | :-- | --: | --: | --: | :-- | :-- | :-- | :-- | :-- |
 | [**Sleep-EDF**](docs/tasks/sleep-edf.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/sleep-edf) | Sleep Staging | 2 | 1,560 | 78 | 30 s & Full Night | Macro-F1 / Bal. Acc | `L O F` | ODC-By 1.0 | 🟢 Real |
-| [**HMC Sleep**](docs/tasks/hmc.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/hmc) | Sleep Staging | 4 | 1,180 | 151 | 30 s & Full Night | Macro-F1 / Bal. Acc | `O F` | CC-BY 4.0 | 🟢 Real |
+| [**HMC Sleep**](docs/tasks/hmc.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/hmc) | Sleep Staging | 4 | 1,180 | 151 | 30 s & Full Night | Macro-F1 / Bal. Acc | `L O F` | CC-BY 4.0 | 🟢 Real |
 | [**TUAR**](docs/tasks/tuar.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/tuar) | Artifact & QC | 19 | 115 | 213 | 5 s | Macro-F1 / Bal. Acc | `F` | NEDC TUH EEG Corpus DUA | 🔷 Synthetic |
 
 ### BCI & Neurotech
@@ -101,8 +101,8 @@ Click a name for its task card · **Waveforms ↗** opens the annotated EEG in t
 | [**BCIC IV 2a**](docs/tasks/bcic-2a.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/bcic-2a) | Motor Imagery | 22 | 12 | 9 | 4.0 s | Bal. Acc / Kappa | `L O F` | CC BY-ND 4.0 (No-Derivatives) | 🔷 Synthetic |
 | [**BCIC IV 2b**](docs/tasks/bcic-2b.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/bcic-2b) | Motor Imagery | 3 | 18 | 9 | 4.5 s | Bal. Acc / AUROC | `O F` | CC BY-ND 4.0 (No-Derivatives) | 🔷 Synthetic |
 | [**PhysioNet MI**](docs/tasks/physionet-mi.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/physionet-mi) | Motor Imagery | 64 | 48 | 108 | 3.0–4.0 s | Bal. Acc | `O F` | ODC-By 1.0 | 🟢 Real |
-| [**BNCI P300**](docs/tasks/bnci-p300.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/bnci-p300) | Visual & Evoked BCI | 16 | 10 | 10 | 0.8 s | AUROC / Bal. Acc | `O F` | CC BY-NC-ND 4.0 | 🔷 Synthetic |
-| [**SSVEP 12-cls**](docs/tasks/ssvep-nakanishi.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/ssvep-nakanishi) | Visual & Evoked BCI | 8 | 2.5 | 10 | 4.0 s | Bal. Acc | `L O F` | Public Academic GitHub (No Explicit License) | 🔷 Synthetic |
+| [**BNCI P300**](docs/tasks/bnci-p300.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/bnci-p300) | Visual & Evoked BCI | 16 | 10 | 10 | 0.8 s | AUROC / Bal. Acc | `L O F` | CC BY-NC-ND 4.0 | 🔷 Synthetic |
+| [**SSVEP 12-cls**](docs/tasks/ssvep-nakanishi.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/ssvep-nakanishi) | Visual & Evoked BCI | 8 | 2.5 | 10 | 4.0 s | Bal. Acc | `O F` | Public Academic GitHub (No Explicit License) | 🔷 Synthetic |
 | [**Inner Speech**](docs/tasks/inner-speech.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/inner-speech) | Speech & Language | 128 | 15 | 10 | 2.5 s | Bal. Acc | `O F` | CC0 1.0 | 🟢 Real |
 
 ### Cognitive & Biomarkers
@@ -110,10 +110,10 @@ Click a name for its task card · **Waveforms ↗** opens the annotated EEG in t
 | Benchmark | Sub-Domain | Ch | Hours | Subj. | Window | Primary Metric | Suites | License | Waveform |
 | :-- | :-- | --: | --: | --: | :-- | :-- | :-- | :-- | :-- |
 | [**ERP-CORE**](docs/tasks/erp-core.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/erp-core) | Cognitive ERPs | 30 | 40 | 40 | 0.8–1.0 s | AUROC / Bal. Acc | `L O F` | CC BY-SA 4.0 | 🔷 Synthetic |
-| [**FACED**](docs/tasks/faced.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/faced) | Affective & Perception | 30 | 62 | 123 | 10 s | Bal. Acc | `L F` | Tsinghua Academic DUA (Synapse syn50614194) | 🔷 Synthetic |
+| [**FACED**](docs/tasks/faced.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/faced) | Affective & Perception | 30 | 62 | 123 | 10 s | Bal. Acc | `F` | Tsinghua Academic DUA (Synapse syn50614194) | 🔷 Synthetic |
 | [**EEGMAT**](docs/tasks/eegmat.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/eegmat) | Cognitive ERPs | 19 | 2.4 | 36 | 5 s | AUROC / Bal. Acc | `O F` | ODC-By 1.0 | 🟢 Real |
 | [**THINGS-EEG**](docs/tasks/things-eeg.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/things-eeg) | Affective & Perception | 64 | 80 | 10 | 1.0 s | Top-1 / Top-5 Acc | `O F` | CC-BY 4.0 (OSF THINGS-EEG2) | 🔷 Synthetic |
-| [**ADFTD**](docs/tasks/adftd.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/adftd) | Neurology & Psychiatry | 19 | 20 | 88 | 5 s & 3 min | Bal. Acc / Patient Acc | `L O F` | CC0 1.0 | 🟢 Real |
+| [**ADFTD**](docs/tasks/adftd.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/adftd) | Neurology & Psychiatry | 19 | 20 | 88 | 5 s & 3 min | Bal. Acc / Patient Acc | `O F` | CC0 1.0 | 🟢 Real |
 | [**Mumtaz MDD**](docs/tasks/mumtaz2016.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/mumtaz2016) | Neurology & Psychiatry | 19 | 11 | 63 | 5 s & 3 min | AUROC / Patient AUROC | `O F` | CC-BY 4.0 | 🟢 Real |
 | [**HBN 128-ch**](docs/tasks/hbn-128ch.md) · [Waveforms ↗](https://thepiglab.github.io/pigmark/#task/hbn-128ch) | Developmental HD-EEG | 128 | 3,200 | 3,000 | 10 s & 3 min | R² / MAE | `L O F` | CC BY-NC-SA 4.0 / ODC-By 1.0 (FCP-INDI) | 🔷 Synthetic |
 

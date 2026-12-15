@@ -8,13 +8,13 @@
   "license_policy": "Real EEG waveform excerpts are included exclusively from train splits of datasets under explicit permissive redistribution licenses (CC0 1.0, CC-BY 4.0, ODC-By 1.0). All DUA/terms-restricted, CC-BY-ND, un-licensed, or un-staged datasets use neurophysics-matched synthetic illustrations.",
   "suites": {
     "lite": [
-      "siena",
+      "chbmit",
+      "cork-hie",
       "sleep-edf",
+      "hmc",
       "bcic-2a",
-      "ssvep-nakanishi",
+      "bnci-p300",
       "erp-core",
-      "faced",
-      "adftd",
       "hbn-128ch"
     ],
     "open": [
@@ -342,7 +342,6 @@
       "subdomain": "Epilepsy & Seizure",
       "paradigm": "Open Adult Scalp Video-EEG Seizure Detection",
       "suites": [
-        "lite",
         "open",
         "clinical",
         "full"
@@ -406,6 +405,7 @@
       "subdomain": "Neonatal & Pediatric",
       "paradigm": "Pediatric Intractable Seizure Detection (Double Banana)",
       "suites": [
+        "lite",
         "open",
         "clinical",
         "full"
@@ -532,6 +532,7 @@
       "subdomain": "Neonatal & Pediatric",
       "paradigm": "4-Grade Hypoxic-Ischaemic Encephalopathy Background Grading",
       "suites": [
+        "lite",
         "open",
         "clinical",
         "full"
@@ -787,6 +788,7 @@
       "subdomain": "Sleep Staging",
       "paradigm": "5-Stage Clinical Polysomnography Sleep Architecture",
       "suites": [
+        "lite",
         "open",
         "full"
       ],
@@ -1106,6 +1108,7 @@
       "subdomain": "Visual & Evoked BCI",
       "paradigm": "Visual Matrix Speller P300 Target Detection",
       "suites": [
+        "lite",
         "open",
         "full"
       ],
@@ -1168,7 +1171,6 @@
       "subdomain": "Visual & Evoked BCI",
       "paradigm": "12-Target Joint Frequency-Phase Modulated SSVEP",
       "suites": [
-        "lite",
         "open",
         "full"
       ],
@@ -1366,7 +1368,6 @@
       "subdomain": "Affective & Perception",
       "paradigm": "Fine-Grained 9-Emotion Affective Video Decoding",
       "suites": [
-        "lite",
         "full"
       ],
       "channels": 30,
@@ -1556,7 +1557,6 @@
       "subdomain": "Neurology & Psychiatry",
       "paradigm": "3-Class Neurodegeneration Resting EEG (AD / FTD / Control)",
       "suites": [
-        "lite",
         "open",
         "full"
       ],
