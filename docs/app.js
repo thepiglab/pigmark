@@ -2977,11 +2977,14 @@
   const CL_URL = './data/clinical.json';
   const CL_TESTS = [
     { k: 'lat', label: 'Lateralization', short: 'Laterality', pair: true, get: (m) => (m.lat_t3 != null ? m.lat_t3 * 100 : null), t1: (m) => (m.lat_t1 != null ? m.lat_t1 * 100 : null), fmt: (v) => v.toFixed(1), unit: 'score',
-      tip: 'Telling whether clinical EEG findings sit on the left or right side of the brain. Average of 3 tasks, as AUROC or balanced accuracy.' },
+      what: 'Which side of the brain an abnormality comes from: left or right. Average of 3 clinical tasks, scored by AUROC or balanced accuracy.',
+      why: 'Neurologists need the side to localize seizures and lesions, so this is one of the first things they read off an EEG.' },
     { k: 'dropout', label: 'Electrode dropout', short: 'Dropout', get: (m) => m.dropout, fmt: (v) => v.toFixed(3), unit: 'R²', icu: true,
-      tip: 'ICU recordings with electrodes missing. The model has to recover the quantitative EEG (qEEG) measures of the full recording. R², averaged over 4 ICU datasets.' },
+      what: 'ICU recordings with electrodes missing. The model has to recover the quantitative EEG (qEEG) measures of the full recording. Scored by R² (1 is perfect), averaged over 4 ICU datasets.',
+      why: 'In the ICU, electrodes come loose all the time, and monitoring has to keep working without them.' },
     { k: 'artifact', label: 'ICU artifacts', short: 'Artifacts', get: (m) => m.artifact, fmt: (v) => v.toFixed(3), unit: 'R²', icu: true,
-      tip: 'ICU recordings buried in muscle, electrode and line-noise artifacts. Same qEEG target and R² score as electrode dropout.' },
+      what: 'The same qEEG task, on ICU recordings buried in muscle, movement and line-noise artifacts.',
+      why: 'Bedside EEG is rarely clean, so a useful model has to see through the noise.' },
   ];
   const CL = { data: null, test: 'lat', built: false, seen: false, rows: new Map(), order: [], geo: null, raf: 0, hover: null, pin: false };
   const CL_PHONE_ROWS = 12;
@@ -2995,7 +2998,7 @@
       CL.data = await res.json();
     } catch (e) { sec.hidden = true; return; }
     if (!CL.data || !Array.isArray(CL.data.models) || !CL.data.models.length) { sec.hidden = true; return; }
-    $('cl-test').innerHTML = CL_TESTS.map((t) => `<button type="button" role="radio" data-c="${t.k}" data-tip="${esc(t.tip)}" aria-checked="${t.k === CL.test}"><span class="l-w">${esc(t.label)}</span><span class="l-n">${esc(t.short)}</span></button>`).join('');
+    $('cl-test').innerHTML = CL_TESTS.map((t) => `<button type="button" role="radio" data-c="${t.k}" aria-checked="${t.k === CL.test}"><span class="l-w">${esc(t.label)}</span><span class="l-n">${esc(t.short)}</span></button>`).join('');
     $('cl-test').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-c]');
       if (!b || b.dataset.c === CL.test) return;
@@ -3066,6 +3069,12 @@
     const ticks = niceTicksLin(lo, hi, phone ? 3 : 6).filter((v) => v >= lo - 1e-9 && v <= hi + 1e-9);
     const fmtTick = (v) => (t.icu ? (Math.abs(v) < 1e-9 ? '0' : v.toFixed(1)) : String(Math.round(v)));
     renderClKey(t, ranked.length);
+    const bl = $('cl-blurb');
+    if (bl.dataset.k !== t.k) { // fades in on each switch
+      bl.dataset.k = t.k;
+      bl.innerHTML = `<span class="cl-what">${esc(t.what)}</span> <span class="cl-why">${esc(t.why)}</span>`;
+      bl.classList.remove('in'); void bl.offsetWidth; bl.classList.add('in');
+    }
 
     // the frame: grid, ticks along the top, the unit at the top right
     let axis = '';

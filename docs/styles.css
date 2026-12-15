@@ -682,6 +682,11 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 @media (max-width: 760px) { .lb-notes { columns: 1; } }
 
 /* ───────────────────────── §06 Clinical ───────────────────────── */
+.cl-blurb { max-width: 96ch; min-height: 3.1em; margin: -14px 0 26px; font-size: 15.5px; line-height: 1.55; color: var(--ink); text-wrap: pretty; }
+.cl-blurb .cl-why { color: var(--ink-3); }
+.cl-blurb.in { animation: cl-in 0.32s var(--ease, ease) both; }
+@keyframes cl-in { from { opacity: 0; transform: translateY(3px); } }
+@media (max-width: 760px) { .cl-blurb { margin: 2px 0 18px; font-size: 14.5px; min-height: 0; } }
 .cl-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 32px; margin-bottom: 10px; }
 .cl-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; font-size: 13px; color: var(--ink-2); }
 .cl-legend span { display: inline-flex; align-items: center; gap: 7px; }
