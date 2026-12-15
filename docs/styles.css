@@ -703,17 +703,19 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 @keyframes cl-in { from { opacity: 0; transform: translateY(3px); } }
 .cl-blurb { max-width: 96ch; margin: 0 0 14px; font-size: 15.5px; line-height: 1.55; color: var(--ink); text-wrap: pretty; }
 .cl-blurb .cl-why { color: var(--ink-3); }
-.cl-parts { display: flex; flex-wrap: wrap; gap: 8px 26px; }
-.cl-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
-.cl-gk { margin-right: 4px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); cursor: help; }
-.cl-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 1px solid var(--rule-2); border-radius: 999px; font-size: 12.5px; color: var(--ink-2); background: var(--plot-bg); cursor: help; transition: background 0.12s, color 0.12s, border-color 0.12s; }
-.cl-chip:hover, .cl-chip:focus-visible { color: var(--surface); background: var(--ink); border-color: var(--ink); }
+.cl-parts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 20px; max-width: 96ch; padding-top: 12px; border-top: 1px solid var(--rule-3); }
+.cl-grp { display: contents; }
+.cl-gk { padding-top: 3px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); cursor: help; }
+.cl-items { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.cl-chip { font-size: 13.5px; line-height: 1.5; color: var(--ink-2); cursor: help; text-decoration: underline dotted var(--ink-4); text-decoration-thickness: 1px; text-underline-offset: 4px; transition: color 0.12s, text-decoration-color 0.12s; }
+.cl-chip:hover, .cl-chip:focus-visible { color: var(--accent); text-decoration-color: currentColor; }
 @media (max-width: 760px) {
   .cl-about { margin: 2px 0 16px; }
   .cl-blurb { font-size: 14.5px; margin-bottom: 12px; }
-  .cl-parts { gap: 8px; }
-  .cl-grp { gap: 5px; }
-  .cl-chip { height: 26px; padding: 0 8px; font-size: 12px; }
+  .cl-panel:not(.on) { display: none; } /* a phone has no room to hold the tallest panel's height */
+  .cl-parts { gap: 8px 14px; }
+  .cl-items { gap: 4px 14px; }
+  .cl-chip { font-size: 13px; }
 }
 .cl-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 32px; margin-bottom: 10px; }
 .cl-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; font-size: 13px; color: var(--ink-2); }

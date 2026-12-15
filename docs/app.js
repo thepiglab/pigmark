@@ -3014,20 +3014,20 @@
   ] };
   const CL_TESTS = [
     { k: 'lat', label: 'Lateralization', short: 'Laterality', pair: true, get: (m) => (m.lat_t3 != null ? m.lat_t3 * 100 : null), t1: (m) => (m.lat_t1 != null ? m.lat_t1 * 100 : null), fmt: (v) => v.toFixed(1), unit: 'AUROC',
-      what: 'Is a dangerous EEG pattern on one side of the brain or both, and which side? 3 tasks labeled by clinicians, 1,234 patients, scored by AUROC.',
-      why: 'It is the first call a neurologist makes: one side points to a focal cause like a stroke or seizure focus, both sides to something diffuse like a metabolic coma.',
+      what: 'Classify a 10 s window as lateralized (one hemisphere) or generalized (both), or as left vs right. 3 binary tasks with clinician labels, 1,234 patients, 5 patient-disjoint folds, scored by AUROC.',
+      why: 'Lateralized patterns indicate a focal lesion such as a stroke; generalized ones a diffuse cause such as metabolic encephalopathy.',
       groups: [{ name: 'Tasks', tip: 'Each window is 10 s of 19-channel EEG. Patients in the test fold never appear in training.', chips: [
         ['hms_lat_pd', 'LPD vs GPD', 'Periodic discharges on one side or both. 353 ICU patients. One-sided ones point to focal injury such as stroke or encephalitis; two-sided ones to diffuse injury such as after cardiac arrest.'],
         ['hms_lat_rda', 'LRDA vs GRDA', 'Rhythmic slow (delta) activity on one side or both. 842 ICU patients. One-sided LRDA carries a high seizure risk; two-sided GRDA is usually diffuse slowing.'],
         ['nmt_event_side', 'Left vs right', 'Which hemisphere a clinician-marked abnormality is on. 39 hospital patients, routine EEG.'],
       ] }] },
     { k: 'dropout', label: 'Electrode dropout', short: 'Dropout', get: (m) => m.dropout, fmt: (v) => v.toFixed(3), unit: 'R²', icu: true,
-      what: '9 of the 19 scalp electrodes go flat in every window, always breaking at least 3 left–right pairs. From the 10 left, the model recovers 6 qEEG measures of the intact recording, scored by R² (1 is perfect).',
-      why: 'ICU electrodes come loose or are left off around drains and wounds, and standard qEEG needs both sides of each pair.',
+      what: '9 of the 19 electrodes are zeroed in every window, and in at least 3 left–right pairs only one side survives. From the remaining 10, the model regresses 6 qEEG measures computed on the intact recording. Score: R², averaged over the 6 measures and 4 datasets.',
+      why: 'ICU electrodes detach or are omitted around drains and wounds, and asymmetry measures need both electrodes of a pair.',
       groups: [CL_QEEG, CL_DATA] },
     { k: 'artifact', label: 'ICU artifacts', short: 'Artifacts', get: (m) => m.artifact, fmt: (v) => v.toFixed(3), unit: 'R²', icu: true,
-      what: 'Real hospital artifacts are mixed in nearly as loud as the brain signal (0 to 5 dB SNR). The model recovers the same 6 qEEG measures of the clean recording.',
-      why: 'Bedside EEG is rarely clean: a blink can pass for the slow waves that signal trouble, and a loose lead for a one-sided problem.',
+      what: 'Recorded artifacts from the TUH Artifact Corpus are added to each clean window at 0–5 dB SNR, so the artifact is 56–100% as loud as the EEG. The model regresses the same 6 qEEG measures of the clean recording. Score: mean R².',
+      why: 'Blinks produce 1–4 Hz waves that read as slowing, and a popping electrode reads as a one-sided asymmetry.',
       groups: [{ name: 'Artifacts', tip: 'Recorded artifacts from the TUH Artifact Corpus (TUAR), aligned to the same 19 electrodes. Half the windows splice two kinds back to back.', chips: [
         ['eyem', 'Eye movement', 'Blinks and eye movements: large 1–4 Hz waves at the front of the head that look like slowing.'],
         ['musc', 'Muscle', 'Jaw and forehead tension: broadband 15–45 Hz noise over the temporal and frontal electrodes.'],
@@ -3121,7 +3121,7 @@
     const about = $('cl-about');
     if (!about.children.length) { // all three are laid out in one cell, so the tallest sets the height and nothing below jumps
       about.innerHTML = CL_TESTS.map((x) => `<div class="cl-panel" data-k="${x.k}"><p class="cl-blurb"><span class="cl-what">${esc(x.what)}</span> <span class="cl-why">${esc(x.why)}</span></p><div class="cl-parts">${
-        x.groups.map((g) => `<p class="cl-grp"><span class="cl-gk" tabindex="0" data-tip="${esc(g.tip)}">${esc(g.name)}</span>${g.chips.map(([, l, tip]) => `<span class="cl-chip" tabindex="0" data-tip="${esc(tip)}">${esc(l)}</span>`).join('')}</p>`).join('')}</div></div>`).join('');
+        x.groups.map((g) => `<p class="cl-grp"><span class="cl-gk" tabindex="0" data-tip="${esc(g.tip)}">${esc(g.name)}</span><span class="cl-items">${g.chips.map(([, l, tip]) => `<span class="cl-chip" tabindex="0" data-tip="${esc(tip)}">${esc(l)}</span>`).join('')}</span></p>`).join('')}</div></div>`).join('');
     }
     about.querySelectorAll('.cl-panel').forEach((el) => { const on = el.dataset.k === t.k; el.classList.toggle('on', on); el.inert = !on; el.setAttribute('aria-hidden', String(!on)); });
 
