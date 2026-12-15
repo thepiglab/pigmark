@@ -6,11 +6,11 @@
   "n_frozen_units": 962,
   "n_t3_units": 754,
   "protocol_notes": [
-    "Live Wave-2 update: 33 models with complete 26-task 5-fold strictly subject-disjoint evaluation on T1/T2/T4 (17 models complete on T3 5-Fold E2E; in-progress T3 runs are omitted from T3 rankings until all 26 tasks complete). NVIDIA B200 BF16.",
+    "Curated Pareto leaderboard: 6 Pareto-frontier pEEG models (lil-pEEG, pEEglet, smol-pEEG, base-pEEG, 67-pEEG, big-pEEG) alongside 20 external foundation and classical baselines (20 models complete on T3 5-fold E2E; in-progress T3 runs are omitted from T3 rankings until complete). Evaluated on NVIDIA B200 BF16.",
     "Unified leaderboard score uses AUROC for binary tasks and Balanced Accuracy for multiclass tasks; Macro-F1, Cohen kappa, AUPRC, and Brier score are archived per trial.",
-    "Clean-Core excludes any task with known pretraining corpus or multi-task supervision overlap (all 26 tasks clean for Pure-SSL pEEG v8 & Sphere; 15 eeg.yaml studies excluded for Universal Brain Base -> 11 clean; TUEG excluded for REVE/LaBraM/CBraMod/FEMBA/EEG-DINO/NeuroLM/BENDR/ZUNA -> 22 clean; TUEG+Siena excluded for LUNA -> 21 clean; 14-task or 21-task Omni subset excluded for pEEG-Omni / distilled tiers).",
-    "Bandpower (Welch PSD) is a zero-parameter classical DSP floor anchor (16 Welch/Hjorth/spectral-entropy features per channel; 0.00M backbone parameters). Models with param_count_m = 0 are omitted from the log-scale Params Pareto axis and displayed in Table 1 and all non-param tracks.",
-    "teacup-pEEG (0.1285M, 0.30 MB), piglet-pEEG (1.01M), smol-pEEG (4.88M), base-pEEG (24.6M), and pEEG v9.5-Fast-Omni models were evaluated on the forensically audited PigMark v1.1 Clean loader (restored CHANNEL_VOCAB 3D coords, NMT 100x gain fix, Mumtaz2016/TUEV deduplication, TUAR stratified 5-fold); full v1.1 harmonization across all remaining external models + KUL-AAD (#27) is currently running."
+    "Clean-Core excludes any task with known pretraining corpus or multi-task supervision overlap (15 eeg.yaml studies excluded for Universal Brain Base -> 11 clean; TUEG excluded for REVE/LaBraM/CBraMod/FEMBA/EEG-DINO/NeuroLM/BENDR/ZUNA -> 22 clean; TUEG+Siena excluded for LUNA -> 21 clean; supervised Omni pretraining subset excluded for pEEG models).",
+    "Bandpower (Welch PSD) is a zero-parameter classical DSP floor anchor (16 Welch/Hjorth/spectral-entropy features per channel; 0.00M backbone parameters). Models with param_count_m = 0 are omitted from the log-scale Params Pareto axis and displayed in the table and all non-param tracks.",
+    "lil-pEEG (0.13M), pEEglet (1.01M), smol-pEEG (4.88M), base-pEEG (24.55M), 67-pEEG (67.05M), and big-pEEG (152.42M) were evaluated on the forensically audited PigMark v1.1 Clean loader (restored CHANNEL_VOCAB 3D coords, NMT 100x gain fix, Mumtaz2016/TUEV deduplication, TUAR stratified 5-fold); full v1.1 harmonization across all remaining external models + KUL-AAD (#27) is currently running."
   ],
   "tasks": {
     "adftd": {
