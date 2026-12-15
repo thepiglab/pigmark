@@ -418,7 +418,7 @@
   "models": [
     {
       "model_id": "big_peeg_v95_titans",
-      "model_name": "big-pEEG v9.5 (Titans)",
+      "model_name": "big-pEEG",
       "model_family": "pEEG-Omni",
       "arch_type": "Titans-ICU + Fast-SPD v9.5",
       "tracks": {
@@ -2208,7 +2208,7 @@
     },
     {
       "model_id": "mid_peeg_67m",
-      "model_name": "mid-pEEG-67M",
+      "model_name": "67-pEEG",
       "model_family": "pEEG-Omni",
       "arch_type": "Titans-ICU + SR-v9.4",
       "tracks": {
@@ -11116,7 +11116,7 @@
     },
     {
       "model_id": "piglet_peeg_v10",
-      "model_name": "piglet-pEEG",
+      "model_name": "pEEglet",
       "model_family": "pEEG-Omni",
       "arch_type": "Fast-SPD + Axial-RoPE Distill",
       "tracks": {
@@ -20056,7 +20056,7 @@
     },
     {
       "model_id": "teacup_peeg_v10",
-      "model_name": "teacup-pEEG",
+      "model_name": "lil-pEEG",
       "model_family": "pEEG-Omni",
       "arch_type": "Fast-SPD + Axial-RoPE Distill",
       "tracks": {
