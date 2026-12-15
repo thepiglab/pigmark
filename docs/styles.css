@@ -680,6 +680,40 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-notes li { break-inside: avoid; margin-bottom: 6px; }
 .lb-notes li::marker { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-4); }
 @media (max-width: 760px) { .lb-notes { columns: 1; } }
+
+/* ───────────────────────── §06 Clinical ───────────────────────── */
+.cl-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 32px; margin-bottom: 10px; }
+.cl-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; font-size: 13px; color: var(--ink-2); }
+.cl-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.cl-legend .t1 { fill: var(--plot-bg); stroke: var(--ink-2); stroke-width: 1.5; }
+.cl-legend .t3 { fill: var(--ink); }
+.cl-r { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--ink-3); }
+#cl-chart .band { fill: transparent; transition: fill 0.12s; }
+#cl-chart .cl-row.on .band { fill: var(--surface-2); }
+#cl-chart .cl-row.gone { pointer-events: none; }
+#cl-chart .zero { stroke: var(--ink-4); stroke-width: 1; }
+#cl-chart .cl-name { font-family: var(--font-ui); font-size: 12px; font-weight: 520; font-variation-settings: "opsz" 9, "ROND" 20; fill: var(--ink-2); }
+#cl-chart .cl-val { font-family: var(--font-mono); font-size: 11px; fill: var(--ink-3); }
+#cl-chart .stem { stroke: var(--ink-4); stroke-width: 1.5; stroke-linecap: round; }
+#cl-chart.icu .stem { stroke-width: 1; opacity: 0.6; } /* a single score: the stem only guides the eye */
+#cl-chart .t1 { fill: var(--plot-bg); stroke: var(--ink-2); stroke-width: 1.5; }
+#cl-chart .t3 { fill: var(--ink); }
+#cl-chart .is-ours .cl-name { fill: var(--ink); font-weight: 650; }
+#cl-chart .is-ours .cl-val { fill: var(--ink); }
+#cl-chart .is-ours .stem { stroke: var(--ours); stroke-width: 2; }
+#cl-chart.icu .is-ours .stem { stroke-width: 1.5; opacity: 1; }
+#cl-chart .is-ours .t1 { stroke: var(--ours-edge); stroke-width: 1.25; }
+#cl-chart .is-ours .t3 { fill: var(--ours); stroke: var(--ours-edge); stroke-width: 1; }
+#cl-chart .is-base .cl-name { fill: var(--accent); font-weight: 600; }
+#cl-chart .is-base .stem { stroke: var(--accent); opacity: 0.45; }
+#cl-chart .is-base .t1 { stroke: var(--accent); }
+#cl-chart .is-base .t3 { fill: var(--accent); }
+#cl-chart .is-stone .t1 { stroke: var(--ink-3); }
+#cl-chart .is-stone .t3 { fill: var(--ink-3); }
+#cl-chart .cl-row > :is(.cl-name, .cl-val, .stem, .t3) { transition: opacity 0.16s; } /* not .t1: the tween sets its opacity every frame */
+#cl-chart.has-focus .cl-row:not(.on) > :is(.cl-name, .cl-val, .stem, .t3) { opacity: 0.4; }
+#cl-more[hidden] { display: none; }
+
 .lb-empty .m-tog, .lb-empty .m-all, .lb-empty .lb-bar, .lb-empty .lb-legend, .lb-empty .lb-grid, .lb-empty .lb-table-wrap { display: none; }
 
 @media (max-width: 1100px) {
@@ -936,6 +970,7 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   .track span { font-size: 12.5px; white-space: nowrap; }
   .track .blocks { grid-template-columns: 42px 92px; }
   .track .blocks i { font-size: 10.5px; }
+  .nav a { font-size: 11.5px; letter-spacing: 0; } /* six links on one row */
 }
 @media (max-width: 350px) {
   .lb-xbar .seg :is(button, seg-b) { padding: 0 4px; font-size: 12px; }

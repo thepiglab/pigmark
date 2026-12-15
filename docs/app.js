@@ -147,6 +147,7 @@
     mcache.clear();
     hatchCache.clear();
     redrawHero();
+    if (CL.built) { CL.geo = null; renderClinical(false); } // label widths follow the font
     if (!S.root) return;
     colorize();
     renderSunburst();
@@ -248,6 +249,7 @@
     buildExplorerChrome();
     buildTable();
     initLeaderboard();
+    initClinical();
 
     measureStage();
     computeLayout();
@@ -2968,6 +2970,240 @@
     }).join('');
     applyLbHighlight();
   }
+
+  // ═════════════════════════ CLINICAL STRESS TESTS ═════════════════════════
+  // One ranked row per model. Lateralization: hollow = frozen (T1), filled = fine-tuned (T3).
+  // The ICU tests: one fine-tuned score each, on a shared R² axis so the two can be compared.
+  const CL_URL = './data/clinical.json';
+  const CL_TESTS = [
+    { k: 'lat', label: 'Lateralization', short: 'Laterality', pair: true, get: (m) => (m.lat_t3 != null ? m.lat_t3 * 100 : null), t1: (m) => (m.lat_t1 != null ? m.lat_t1 * 100 : null), fmt: (v) => v.toFixed(1), unit: 'score',
+      tip: 'Telling whether clinical EEG findings sit on the left or right side of the brain. Average of 3 tasks, as AUROC or balanced accuracy.' },
+    { k: 'dropout', label: 'Electrode dropout', short: 'Dropout', get: (m) => m.dropout, fmt: (v) => v.toFixed(3), unit: 'R²', icu: true,
+      tip: 'ICU recordings with electrodes missing. The model has to recover the quantitative EEG (qEEG) measures of the full recording. R², averaged over 4 ICU datasets.' },
+    { k: 'artifact', label: 'ICU artifacts', short: 'Artifacts', get: (m) => m.artifact, fmt: (v) => v.toFixed(3), unit: 'R²', icu: true,
+      tip: 'ICU recordings buried in muscle, electrode and line-noise artifacts. Same qEEG target and R² score as electrode dropout.' },
+  ];
+  const CL = { data: null, test: 'lat', built: false, seen: false, rows: new Map(), order: [], geo: null, raf: 0, hover: null, pin: false };
+  const CL_PHONE_ROWS = 12;
+
+  async function initClinical() {
+    const sec = $('clinical');
+    if (!sec) return;
+    try {
+      const res = await fetch(CL_URL, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      CL.data = await res.json();
+    } catch (e) { sec.hidden = true; return; }
+    if (!CL.data || !Array.isArray(CL.data.models) || !CL.data.models.length) { sec.hidden = true; return; }
+    $('cl-test').innerHTML = CL_TESTS.map((t) => `<button type="button" role="radio" data-c="${t.k}" data-tip="${esc(t.tip)}" aria-checked="${t.k === CL.test}"><span class="l-w">${esc(t.label)}</span><span class="l-n">${esc(t.short)}</span></button>`).join('');
+    $('cl-test').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-c]');
+      if (!b || b.dataset.c === CL.test) return;
+      $('cl-test').querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      CL.test = b.dataset.c;
+      hideClTip(); clHover(null);
+      renderClinical(true);
+    });
+    const svgEl = $('cl-chart');
+    svgEl.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const id = pickClRow(e); clHover(id); id ? showClTip(id, e) : hideClTip(); });
+    svgEl.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { clHover(null); hideClTip(); } });
+    svgEl.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') return; const id = pickClRow(e); clHover(id); id ? showClTip(id, e) : hideClTip(); });
+    document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('#cl-chart'))) { clHover(null); hideClTip(); } });
+    // phones: the button under the chart shows the rows past the first dozen
+    const more = $('cl-more');
+    if (more) more.addEventListener('click', () => { // closing keeps the button under the finger
+      if ($('cl-plate').classList.contains('all')) renderClinical(true);
+      else keepPut(more, () => renderClinical(false));
+    });
+    if ('ResizeObserver' in window) {
+      let w = 0;
+      new ResizeObserver(() => { const nw = $('cl-wrap').clientWidth; if (nw !== w) { w = nw; requestAnimationFrame(() => renderClinical(false)); } }).observe($('cl-wrap'));
+    } else window.addEventListener('resize', () => renderClinical(false));
+    CL.built = true;
+    renderClinical(false);
+    // the rows sweep in the first time the chart scrolls into view
+    if ('IntersectionObserver' in window && !REDUCED) {
+      const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); CL.seen = true; renderClinical(true); } }, { threshold: 0.12 });
+      io.observe($('cl-wrap'));
+    } else { CL.seen = true; renderClinical(false); }
+  }
+
+  const clTest = () => CL_TESTS.find((t) => t.k === CL.test) || CL_TESTS[0];
+  const clRanked = (t) => CL.data.models.filter((m) => t.get(m) != null).sort((a, b) => t.get(b) - t.get(a));
+  const clKind = (m) => (m.model_id === BASE_ID ? 'is-base' : isOurs(m.model_family) ? 'is-ours' : FAMILY_SHAPE[m.model_family] === 'triangle' ? 'is-stone' : '');
+
+  // fitted to the rows on show, so a phone's first dozen get the whole width
+  function clDomain(t, rows) {
+    if (t.icu) { // one axis for both ICU tests
+      const top = Math.max(...CL.data.models.flatMap((m) => [m.dropout, m.artifact]).filter((v) => v != null));
+      const low = Math.min(...rows.flatMap((m) => [m.dropout, m.artifact]).filter((v) => v != null));
+      return [Math.min(0, Math.floor(low * 10) / 10), Math.ceil(top * 10) / 10];
+    }
+    const vs = rows.flatMap((m) => [t.get(m), t.t1 ? t.t1(m) : null]).filter((v) => v != null);
+    return [Math.floor(Math.min(...vs) / 5) * 5, Math.ceil(Math.max(...vs) / 5) * 5];
+  }
+
+  function renderClinical(animate) {
+    if (!CL.built) return;
+    const t = clTest();
+    const svgEl = $('cl-chart'), wrap = $('cl-wrap');
+    svgEl.classList.toggle('icu', !!t.icu);
+    const W = Math.max(300, wrap.clientWidth);
+    const phone = W < 560;
+    const ranked = clRanked(t);
+    const open = $('cl-plate').classList.contains('all');
+    const limit = phone && !open ? Math.min(CL_PHONE_ROWS, ranked.length) : ranked.length;
+    const more = $('cl-more');
+    if (more) { more.hidden = ranked.length <= CL_PHONE_ROWS; $('cl-n').textContent = ranked.length; }
+    const RH = phone ? 24 : 21;
+    const nm = (mm) => (phone && mm.model_id === BASE_ID ? 'Bandpower' : mm.model_name); // the long name does not fit beside a phone's chart
+    const nameW = Math.ceil(Math.max(...CL.data.models.map((mm) => textW(nm(mm), 12, isOurs(mm.model_family) ? 650 : 520)))) + (phone ? 16 : 22);
+    const m = { l: nameW, r: phone ? 50 : 62, t: 30, b: 10 };
+    const pw = W - m.l - m.r;
+    const H = m.t + limit * RH + m.b;
+    const [lo, hi] = clDomain(t, ranked.slice(0, limit));
+    const xOf = (v) => m.l + ((v - lo) / (hi - lo)) * pw;
+    const ticks = niceTicksLin(lo, hi, phone ? 3 : 6).filter((v) => v >= lo - 1e-9 && v <= hi + 1e-9);
+    const fmtTick = (v) => (t.icu ? (Math.abs(v) < 1e-9 ? '0' : v.toFixed(1)) : String(Math.round(v)));
+    renderClKey(t, ranked.length);
+
+    // the frame: grid, ticks along the top, the unit at the top right
+    let axis = '';
+    ticks.forEach((v) => {
+      const x = Math.round(xOf(v)) + 0.5;
+      axis += `<line x1="${x}" x2="${x}" y1="${m.t - 4}" y2="${H - m.b}" class="${t.icu && Math.abs(v) < 1e-9 ? 'zero' : 'g'}"/><text x="${x}" y="${m.t - 10}" class="tl" text-anchor="middle">${esc(fmtTick(v))}</text>`;
+    });
+    axis += `<text x="${W - 10}" y="${m.t - 10}" class="al" text-anchor="end">${esc(t.unit)}</text>`;
+
+    // targets: where each row goes; rows that leave fade where they are
+    const tgt = new Map();
+    ranked.forEach((mm, i) => {
+      const v = t.get(mm), shown = i < limit;
+      const y = m.t + (shown ? i : limit) * RH + RH / 2;
+      tgt.set(mm.model_id, { y, a: xOf(t.pair ? t.t1(mm) : clamp(0, lo, hi)), b: xOf(v), ring: t.pair ? 1 : 0, op: shown ? 1 : 0, val: t.fmt(v) });
+    });
+    const fresh = !CL.geo || CL.geo.W !== W || CL.geo.RH !== RH || CL.geo.nameW !== nameW;
+    if (fresh) { // rebuild the rows; geometry is then only moved
+      const old = CL.rows;
+      CL.rows = new Map();
+      let rows = '';
+      CL.data.models.forEach((mm) => {
+        rows += `<g class="cl-row ${clKind(mm)}" data-id="${esc(mm.model_id)}"><rect class="band" x="0" y="${-RH / 2}" width="${W}" height="${RH}"/><text class="cl-name" x="${m.l - (phone ? 10 : 14)}" y="0" text-anchor="end" dominant-baseline="central">${esc(nm(mm))}</text><line class="stem" y1="0" y2="0"/><circle class="t1" r="3.6"/><circle class="t3" r="4.4"/><text class="cl-val" x="${W - 10}" y="0" text-anchor="end" dominant-baseline="central"></text></g>`;
+      });
+      svgEl.innerHTML = `<g class="cl-axis">${axis}</g><g class="cl-rows">${rows}</g>`;
+      svgEl.querySelectorAll('.cl-row').forEach((g) => {
+        const id = g.dataset.id, prev = old.get(id);
+        CL.rows.set(id, { g, band: g.children[0], stem: g.children[2], t1: g.children[3], t3: g.children[4], val: g.children[5], cur: prev ? { ...prev.cur } : null });
+      });
+    } else svgEl.querySelector('.cl-axis').innerHTML = axis;
+    CL.geo = { W, RH, nameW, top: m.t, limit, H };
+    CL.order = ranked.slice(0, limit).map((mm) => mm.model_id);
+
+    // before the chart has been seen, everything waits at the left edge
+    const start = (id) => { const g = tgt.get(id); return g ? { y: g.y, a: m.l, b: m.l, ring: 0, op: 0 } : { y: H, a: m.l, b: m.l, ring: 0, op: 0 }; };
+    const goal = (id) => {
+      if (!CL.seen) return start(id);
+      const g = tgt.get(id);
+      if (g) return { y: g.y, a: g.a, b: g.b, ring: g.ring, op: g.op };
+      const r = CL.rows.get(id), c = r && r.cur; // not in this test: fade out in place
+      return c ? { ...c, op: 0 } : start(id);
+    };
+    CL.rows.forEach((r, id) => {
+      const g = tgt.get(id);
+      if (g) r.val.textContent = g.val;
+      r.g.classList.toggle('gone', !g || g.op === 0);
+      if (!r.cur) r.cur = start(id);
+    });
+    const prevH = svgEl.viewBox.baseVal && svgEl.viewBox.baseVal.height;
+    const setH = (h) => { svgEl.setAttribute('viewBox', `0 0 ${W} ${h}`); svgEl.setAttribute('height', h); };
+    const apply = (r, s) => {
+      r.g.setAttribute('transform', `translate(0,${s.y.toFixed(2)})`);
+      r.g.style.opacity = s.op.toFixed(3);
+      r.stem.setAttribute('x1', s.a.toFixed(2)); r.stem.setAttribute('x2', s.b.toFixed(2));
+      r.t1.setAttribute('cx', s.a.toFixed(2)); r.t1.style.opacity = s.ring.toFixed(3);
+      r.t3.setAttribute('cx', s.b.toFixed(2));
+    };
+    cancelAnimationFrame(CL.raf);
+    if (!animate || REDUCED || document.hidden) {
+      setH(H);
+      CL.rows.forEach((r, id) => { r.cur = goal(id); apply(r, r.cur); });
+      applyClHighlight();
+      return;
+    }
+    // tween: each row leaves a beat after the one above it
+    setH(Math.max(prevH || 0, H));
+    const jobs = [];
+    const idx = new Map(ranked.map((mm, i) => [mm.model_id, i]));
+    CL.rows.forEach((r, id) => jobs.push({ r, from: { ...r.cur }, to: goal(id), delay: Math.min(idx.has(id) ? idx.get(id) : 0, 24) * (CL.seen && !fresh ? 12 : 16) }));
+    const DUR = 560, t0 = performance.now();
+    const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+    const step = (now) => {
+      let busy = false;
+      jobs.forEach((j) => {
+        const p = clamp((now - t0 - j.delay) / DUR, 0, 1);
+        if (p < 1) busy = true;
+        const e = ease(p), s = {};
+        for (const k in j.to) s[k] = j.from[k] + (j.to[k] - j.from[k]) * e;
+        j.r.cur = s;
+        apply(j.r, s);
+      });
+      if (busy) CL.raf = requestAnimationFrame(step);
+      else { setH(H); CL.raf = 0; }
+    };
+    CL.raf = requestAnimationFrame(step);
+    applyClHighlight();
+  }
+
+  function renderClKey(t, n) {
+    const mark = (cls) => `<svg class="gl" width="11" height="11" viewBox="-5.5 -5.5 11 11" aria-hidden="true"><circle class="${cls}" r="${cls === 't1' ? 3.6 : 4.4}"/></svg>`;
+    let left = '';
+    if (t.pair) left += `<span data-tip="${esc(LB_TIPS.T1_frozen_linear)}">${mark('t1')}Frozen (T1)</span>`;
+    left += `<span data-tip="${esc(LB_TIPS.T3_finetune_e2e)}">${mark('t3')}Fine-tuned (T3)</span>`;
+    const info = CL.data.tests && CL.data.tests[t.k] || {};
+    let right = '';
+    if (info.pigmark_r != null) right = `<span class="cl-r" data-tip="${esc(`Across the ${info.pigmark_n} models with both scores, this test ranks models much like the PigMark average does (fine-tuned, T3): Pearson r = ${info.pigmark_r.toFixed(2)}.`)}">Tracks PigMark · r ${info.pigmark_r.toFixed(2)}</span>`;
+    else if (info.partial) {
+      const all = CL.data.models.filter((mm) => mm.dropout != null).length;
+      right = `<span class="cl-r" data-tip="The other models are still running.">${n} of ${all} models so far</span>`;
+    }
+    $('cl-key').innerHTML = `<p class="cl-legend">${left}</p>${right}`;
+  }
+
+  function pickClRow(e) {
+    const g = CL.geo;
+    if (!g) return null;
+    const r = $('cl-chart').getBoundingClientRect();
+    const py = (e.clientY - r.top) * (g.W / (r.width || 1));
+    const i = Math.floor((py - g.top) / g.RH);
+    return i >= 0 && i < CL.order.length ? CL.order[i] : null;
+  }
+  function clHover(id) { if (CL.hover !== id) { CL.hover = id; applyClHighlight(); } }
+  function applyClHighlight() {
+    const f = CL.hover;
+    $('cl-chart').classList.toggle('has-focus', !!f);
+    CL.rows.forEach((r, id) => r.g.classList.toggle('on', id === f));
+  }
+  function showClTip(id, e) {
+    const mm = CL.data.models.find((x) => x.model_id === id);
+    if (!mm) return;
+    const t = clTest(), ranked = clRanked(t);
+    const rank = ranked.findIndex((x) => x.model_id === id) + 1;
+    const row = (k, v) => `<span>${esc(k)}</span><span>${esc(v)}</span>`;
+    let g = '';
+    if (t.pair) g += row('frozen (T1)', t.t1(mm).toFixed(1)) + row('fine-tuned (T3)', t.get(mm).toFixed(1));
+    else CL_TESTS.filter((x) => x.icu).forEach((x) => { const v = x.get(mm); g += row(`${x.short.toLowerCase()} R²`, v != null ? v.toFixed(3) : 'running'); });
+    if (mm.param_count_m != null && mm.model_id !== BASE_ID) g += row('params', `${fmtAxis(mm.param_count_m)} M`);
+    g += row('rank', `${rank} of ${ranked.length}`);
+    const tip = $('cl-tip');
+    tip.innerHTML = `<div class="t-k">${esc(mm.model_family)}</div><div class="t-n">${esc(mm.model_name)}</div><div class="t-g">${g}</div>`;
+    tip.hidden = false;
+    const w = $('cl-wrap').getBoundingClientRect();
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let x = clamp(e.clientX - w.left, tw / 2 + 4, w.width - tw / 2 - 4), y = e.clientY - w.top;
+    if (y - th - 16 < 0) y += th + 32;
+    tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+  }
+  function hideClTip() { const t = $('cl-tip'); if (t) t.hidden = true; }
 
   // ═════════════════════════ HERO PEN TRACE ═════════════════════════
   function heroTrace() {
