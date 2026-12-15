@@ -2975,16 +2975,43 @@
   // One ranked row per model. Lateralization: hollow = frozen (T1), filled = fine-tuned (T3).
   // The ICU tests: one fine-tuned score each, on a shared R² axis so the two can be compared.
   const CL_URL = './data/clinical.json';
+  // the six qEEG measures both ICU tests recover, and the four datasets they come from
+  const CL_QEEG = { name: 'Recovers', tip: 'Six standard quantitative EEG (qEEG) measures, computed on the intact, clean recording. The model predicts all six at once; the score is their average R².', chips: [
+    ['log_adr', 'Alpha/delta', 'log₁₀ of alpha (8–13 Hz) over delta (1–4 Hz) power. A bedside ICU marker of slowing, and of delayed ischemia after a brain bleed.'],
+    ['log_theta_beta', 'Theta/beta', 'log₁₀ of theta (4–8 Hz) over beta (13–30 Hz) power. Tracks drowsiness, sedation depth and encephalopathy.'],
+    ['log_slow_fast', 'Slow/fast', 'log₁₀ of slow (delta + theta) over fast (alpha + beta) power. A broad measure of diffuse slowing, as in coma or deep anesthesia.'],
+    ['ai_adr_mca', 'MCA asymmetry', 'Alpha/delta ratio over the left middle cerebral artery territory against the right (F7 T3 C3 P3 vs F8 T4 C4 P4). Flags a one-sided stroke or vasospasm.'],
+    ['pdbsi', 'Symmetry index', 'Pairwise brain symmetry index: the left–right power difference over 8 electrode pairs, 1–25 Hz. 0 is symmetric; high values suggest a stroke, a mass or one-sided seizures.'],
+    ['slow_focal', 'Focal slowing', 'The slowest of 11 brain regions minus the median region. Separates a focal lesion from slowing everywhere, as under sedation.'],
+  ] };
+  const CL_DATA = { name: 'Data', tip: '4 clinical datasets, 2,225 patients. None comes from the TUH corpus that many EEG models are pretrained on.', chips: [
+    ['hms-6', 'HMS', '1,050 critically ill ICU patients, with seizures and periodic and rhythmic patterns.'],
+    ['nmt-abnormal', 'NMT', '1,073 hospital patients with normal and abnormal routine EEGs.'],
+    ['adftd', 'ADFTD', "88 people with Alzheimer's disease, frontotemporal dementia or neither. Dementia slows the EEG."],
+    ['siena', 'Siena', '14 epilepsy patients in long-term monitoring, with one-sided seizure activity.'],
+  ] };
   const CL_TESTS = [
-    { k: 'lat', label: 'Lateralization', short: 'Laterality', pair: true, get: (m) => (m.lat_t3 != null ? m.lat_t3 * 100 : null), t1: (m) => (m.lat_t1 != null ? m.lat_t1 * 100 : null), fmt: (v) => v.toFixed(1), unit: 'score',
-      what: 'Which side of the brain an abnormality comes from: left or right. Average of 3 clinical tasks, scored by AUROC or balanced accuracy.',
-      why: 'Neurologists need the side to localize seizures and lesions, so this is one of the first things they read off an EEG.' },
+    { k: 'lat', label: 'Lateralization', short: 'Laterality', pair: true, get: (m) => (m.lat_t3 != null ? m.lat_t3 * 100 : null), t1: (m) => (m.lat_t1 != null ? m.lat_t1 * 100 : null), fmt: (v) => v.toFixed(1), unit: 'AUROC',
+      what: 'Is a dangerous EEG pattern on one side of the brain or both, and which side? 3 tasks labeled by clinicians, 1,234 patients, scored by AUROC.',
+      why: 'It is the first call a neurologist makes: one side points to a focal cause like a stroke or seizure focus, both sides to something diffuse like a metabolic coma.',
+      groups: [{ name: 'Tasks', tip: 'Each window is 10 s of 19-channel EEG. Patients in the test fold never appear in training.', chips: [
+        ['hms_lat_pd', 'LPD vs GPD', 'Periodic discharges on one side or both. 353 ICU patients. One-sided ones point to focal injury such as stroke or encephalitis; two-sided ones to diffuse injury such as after cardiac arrest.'],
+        ['hms_lat_rda', 'LRDA vs GRDA', 'Rhythmic slow (delta) activity on one side or both. 842 ICU patients. One-sided LRDA carries a high seizure risk; two-sided GRDA is usually diffuse slowing.'],
+        ['nmt_event_side', 'Left vs right', 'Which hemisphere a clinician-marked abnormality is on. 39 hospital patients, routine EEG.'],
+      ] }] },
     { k: 'dropout', label: 'Electrode dropout', short: 'Dropout', get: (m) => m.dropout, fmt: (v) => v.toFixed(3), unit: 'R²', icu: true,
-      what: 'ICU recordings with electrodes missing. The model has to recover the quantitative EEG (qEEG) measures of the full recording. Scored by R² (1 is perfect), averaged over 4 ICU datasets.',
-      why: 'In the ICU, electrodes come loose all the time, and monitoring has to keep working without them.' },
+      what: '9 of the 19 scalp electrodes go flat in every window, always breaking at least 3 left–right pairs. From the 10 left, the model recovers 6 qEEG measures of the intact recording, scored by R² (1 is perfect).',
+      why: 'ICU electrodes come loose or are left off around drains and wounds, and standard qEEG needs both sides of each pair.',
+      groups: [CL_QEEG, CL_DATA] },
     { k: 'artifact', label: 'ICU artifacts', short: 'Artifacts', get: (m) => m.artifact, fmt: (v) => v.toFixed(3), unit: 'R²', icu: true,
-      what: 'The same qEEG task, on ICU recordings buried in muscle, movement and line-noise artifacts.',
-      why: 'Bedside EEG is rarely clean, so a useful model has to see through the noise.' },
+      what: 'Real hospital artifacts are mixed in nearly as loud as the brain signal (0 to 5 dB SNR). The model recovers the same 6 qEEG measures of the clean recording.',
+      why: 'Bedside EEG is rarely clean: a blink can pass for the slow waves that signal trouble, and a loose lead for a one-sided problem.',
+      groups: [{ name: 'Artifacts', tip: 'Recorded artifacts from the TUH Artifact Corpus (TUAR), aligned to the same 19 electrodes. Half the windows splice two kinds back to back.', chips: [
+        ['eyem', 'Eye movement', 'Blinks and eye movements: large 1–4 Hz waves at the front of the head that look like slowing.'],
+        ['musc', 'Muscle', 'Jaw and forehead tension: broadband 15–45 Hz noise over the temporal and frontal electrodes.'],
+        ['elpp', 'Electrode pops', 'Loose leads and poor contact: sharp jumps on single channels that fake a one-sided difference.'],
+        ['chew_shiv', 'Chewing & shivering', 'Rhythmic bursts, common in feverish or post–cardiac arrest patients, that can mimic seizures.'],
+      ] }, CL_DATA] },
   ];
   const CL = { data: null, test: 'lat', built: false, seen: false, rows: new Map(), order: [], geo: null, raf: 0, hover: null, pin: false };
   const CL_PHONE_ROWS = 12;
@@ -3069,12 +3096,12 @@
     const ticks = niceTicksLin(lo, hi, phone ? 3 : 6).filter((v) => v >= lo - 1e-9 && v <= hi + 1e-9);
     const fmtTick = (v) => (t.icu ? (Math.abs(v) < 1e-9 ? '0' : v.toFixed(1)) : String(Math.round(v)));
     renderClKey(t, ranked.length);
-    const bl = $('cl-blurb');
-    if (bl.dataset.k !== t.k) { // fades in on each switch
-      bl.dataset.k = t.k;
-      bl.innerHTML = `<span class="cl-what">${esc(t.what)}</span> <span class="cl-why">${esc(t.why)}</span>`;
-      bl.classList.remove('in'); void bl.offsetWidth; bl.classList.add('in');
+    const about = $('cl-about');
+    if (!about.children.length) { // all three are laid out in one cell, so the tallest sets the height and nothing below jumps
+      about.innerHTML = CL_TESTS.map((x) => `<div class="cl-panel" data-k="${x.k}"><p class="cl-blurb"><span class="cl-what">${esc(x.what)}</span> <span class="cl-why">${esc(x.why)}</span></p><div class="cl-parts">${
+        x.groups.map((g) => `<p class="cl-grp"><span class="cl-gk" tabindex="0" data-tip="${esc(g.tip)}">${esc(g.name)}</span>${g.chips.map(([, l, tip]) => `<span class="cl-chip" tabindex="0" data-tip="${esc(tip)}">${esc(l)}</span>`).join('')}</p>`).join('')}</div></div>`).join('');
     }
+    about.querySelectorAll('.cl-panel').forEach((el) => { const on = el.dataset.k === t.k; el.classList.toggle('on', on); el.inert = !on; el.setAttribute('aria-hidden', String(!on)); });
 
     // the frame: grid, ticks along the top, the unit at the top right
     let axis = '';
@@ -3201,6 +3228,12 @@
     let g = '';
     if (t.pair) g += row('frozen (T1)', t.t1(mm).toFixed(1)) + row('fine-tuned (T3)', t.get(mm).toFixed(1));
     else CL_TESTS.filter((x) => x.icu).forEach((x) => { const v = x.get(mm); g += row(`${x.short.toLowerCase()} R²`, v != null ? v.toFixed(3) : 'running'); });
+    // finer scores, when the data carries them (lat_tasks, dropout_detail, artifact_detail)
+    const det = t.pair ? mm.lat_tasks : mm[`${t.k}_detail`];
+    if (det) t.groups.forEach((gr) => gr.chips.forEach(([id, l]) => {
+      const v = t.pair ? det[id] && det[id].t3 : (det.targets && det.targets[id]) ?? (det.corpora && det.corpora[id]);
+      if (v != null && isFinite(v)) g += row(l.toLowerCase(), t.pair ? (v * 100).toFixed(1) : v.toFixed(3));
+    }));
     if (mm.param_count_m != null && mm.model_id !== BASE_ID) g += row('params', `${fmtAxis(mm.param_count_m)} M`);
     g += row('rank', `${rank} of ${ranked.length}`);
     const tip = $('cl-tip');
