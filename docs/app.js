@@ -1993,8 +1993,8 @@
   ];
   const LB_SCOPES = [['all', 'All tasks'], ['clean_core', 'Clean-Core']];
   const LB_X = [
-    { k: 'hours', label: 'Wall-hours', short: 'Hours', axis: 'Benchmark wall-hours', get: (s) => s.total_bench_wall_hours, log: false, higher: false, fmt: (v) => fmtAxis(v), unit: 'h' },
     { k: 'params', label: 'Params', axis: 'Parameters (M, log)', get: (s) => s.param_count_m, log: true, higher: false, fmt: (v) => fmtAxis(v), unit: 'M' },
+    { k: 'hours', label: 'Wall-hours', short: 'Hours', axis: 'Benchmark wall-hours', get: (s) => s.total_bench_wall_hours, log: false, higher: false, fmt: (v) => fmtAxis(v), unit: 'h' },
     { k: 'vram', label: 'Train VRAM', short: 'VRAM', axis: 'Peak train VRAM (GB)', get: (s) => (s.max_vram_train_mb != null ? s.max_vram_train_mb / 1024 : null), log: false, higher: false, fmt: (v) => fmtAxis(v), unit: 'GB' },
     { k: 'lat', label: 'Batch-1 latency', short: 'Latency', axis: 'Batch-1 latency (ms, log)', get: (s) => s.median_lat_b1_p50_ms, log: true, higher: false, fmt: (v) => fmtAxis(v), unit: 'ms' },
     { k: 'tput', label: 'Throughput', axis: 'Throughput (EEG-h / GPU-min, log)', get: (s) => s.mean_eeg_hours_per_gpu_min, log: true, higher: true, fmt: (v) => fmtAxis(v), unit: 'EEG-h/min' },
@@ -2021,7 +2021,7 @@
     clean_core: 'Only tasks with no known overlap with the data a model was pretrained on, so the number of tasks varies by model.',
   };
   const BASE_ID = 'classical_bandpower'; // the no-learning baseline; with no parameters it has no place on the Params axis, so there it is a line
-  const LB = { data: null, models: [], track: 'T3_finetune_e2e', scope: 'all', x: 'hours', suite: 'full', mxSort: null, scale: null, hover: null, sort: { key: 'mean', dir: -1 }, pos: new Map(), anim: 0, built: false };
+  const LB = { data: null, models: [], track: 'T3_finetune_e2e', scope: 'all', x: 'params', suite: 'full', mxSort: null, scale: null, hover: null, sort: { key: 'mean', dir: -1 }, pos: new Map(), anim: 0, built: false };
 
   function fmtAxis(v) {
     if (v == null || !isFinite(v)) return '—';
