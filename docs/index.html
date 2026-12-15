@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=1797355200" />
-  <link rel="stylesheet" href="./themes.css?v=1797355200" />
+  <link rel="stylesheet" href="./styles.css?v=1797361505" />
+  <link rel="stylesheet" href="./themes.css?v=1797361505" />
   <script>
     // a returning visitor's light/dark choice, before first paint
     try { if (localStorage.getItem('pigmark-mode') === 'dark') Object.assign(document.documentElement.dataset, { mode: 'dark', palette: 'soil' }); } catch (e) {}
@@ -63,7 +63,6 @@
             <div class="kpi"><dd id="kpi-hours">0</dd><dt>Hours</dt></div>
             <div class="kpi"><dd id="kpi-subjects">0</dd><dt>Subjects</dt></div>
             <div class="kpi"><dd id="kpi-channels">0</dd><dt>Channels</dt></div>
-            <div class="kpi kpi-r2" id="kpi-r2-box" tabindex="0"><dd id="kpi-r2">—</dd><dt>R² vs full</dt></div>
           </dl>
           <p class="list-head" id="focus-list-head">Fields</p>
           <ul class="focus-list" id="focus-list"></ul>
@@ -346,7 +345,6 @@
                     <th data-sort="hours" class="num" scope="col">Hours</th>
                     <th data-sort="subjects" class="num" scope="col">Subjects</th>
                     <th data-sort="metric" scope="col">Metric</th>
-                    <th data-sort="r2" class="num" scope="col" data-tip="Variance in the full 26-task benchmark explained by this task alone (fine-tuned T3).">R²</th>
                     <th scope="col">Suites</th>
                     <th scope="col"><span class="sr">Task card</span></th>
                   </tr>
@@ -372,7 +370,7 @@
     </div>
   </footer>
 
-  <script src="./theme.js?v=1797355200" defer></script>
-  <script src="./app.js?v=1797355200" defer></script>
+  <script src="./theme.js?v=1797361505" defer></script>
+  <script src="./app.js?v=1797361505" defer></script>
 </body>
 </html>

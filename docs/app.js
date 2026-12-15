@@ -320,8 +320,9 @@
     S.benches = Array.isArray(data.benchmarks) ? data.benchmarks : [];
     S.benches.forEach((b) => S.byId.set(b.id, b));
     S.suites = data.suites || { full: S.benches.map((b) => b.id) };
-    S.suiteKeys = Object.keys(S.suites);
-    S.suite = S.suites.full ? 'full' : S.suiteKeys[S.suiteKeys.length - 1];
+    const SUITE_ORDER = ['full', 'open', 'clinical', 'lite']; // default first, then each one narrower
+    S.suiteKeys = Object.keys(S.suites).sort((a, b) => (SUITE_ORDER.indexOf(a) + 1 || 99) - (SUITE_ORDER.indexOf(b) + 1 || 99));
+    S.suite = S.suiteKeys[0];
 
     buildTree();
     buildSunburst();
@@ -2940,7 +2941,7 @@
   }
 
   // ── Table 2: model × benchmark ──
-  const mxKeys = () => ['lite', 'open', 'clinical', 'full'].filter((k) => S.suites[k]);
+  const mxKeys = () => ['full', 'open', 'clinical', 'lite'].filter((k) => S.suites[k]);
   function buildMatrix() {
     $('mx-suite').innerHTML = mxKeys().map((k) => {
       const st = subsetR2(S.suites[k]);
