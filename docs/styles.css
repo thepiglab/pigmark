@@ -696,7 +696,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-notes li::marker { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-4); }
 @media (max-width: 760px) { .lb-notes { columns: 1; } }
 
-/* ───────────────────────── §03 Clinical ───────────────────────── */
+/* ───────────────────────── §03 Stress tests ───────────────────────── */
 .cl-about { display: grid; margin: -14px 0 24px; }
 .cl-panel { grid-area: 1 / 1; visibility: hidden; opacity: 0; }
 .cl-panel.on { visibility: visible; opacity: 1; animation: cl-in 0.32s var(--ease, ease) both; }

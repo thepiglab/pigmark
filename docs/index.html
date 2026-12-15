@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=1797353117" />
-  <link rel="stylesheet" href="./themes.css?v=1797353117" />
+  <link rel="stylesheet" href="./styles.css?v=1797354115" />
+  <link rel="stylesheet" href="./themes.css?v=1797354115" />
   <script>
     // a returning visitor's light/dark choice, before first paint
     try { if (localStorage.getItem('pigmark-mode') === 'dark') Object.assign(document.documentElement.dataset, { mode: 'dark', palette: 'soil' }); } catch (e) {}
@@ -32,7 +32,7 @@
       <nav class="nav" aria-label="Sections">
         <a href="#atlas">Atlas</a>
         <a href="#leaderboard">Leaderboard</a>
-        <a href="#clinical">Clinical</a>
+        <a href="#stress">Stress tests</a>
         <a href="#method">Method</a>
         <a href="#signals">Tasks</a>
       </nav>
@@ -188,21 +188,22 @@
       </div>
     </section>
 
-    <!-- ───────────────────────── Clinical stress tests ───────────────────────── -->
-    <section class="section" id="clinical" aria-labelledby="cl-h">
+    <!-- ───────────────────────── Stress tests ───────────────────────── -->
+    <section class="section" id="stress" aria-labelledby="cl-h">
+      <span id="clinical" aria-hidden="true"></span>
       <div class="wrap">
         <header class="sec-head">
           <span class="sec-num">§03</span>
-          <h2 id="cl-h">Clinical</h2>
+          <h2 id="cl-h">Stress tests</h2>
           <div class="lb-bar">
-            <div class="seg seg-sm" id="cl-test" role="radiogroup" aria-label="Clinical test"></div>
+            <div class="seg seg-sm" id="cl-test" role="radiogroup" aria-label="Stress test"></div>
           </div>
         </header>
         <div class="cl-about" id="cl-about"></div>
         <div class="cl-key" id="cl-key"></div>
         <div class="plate" id="cl-plate">
           <div class="lb-plot" id="cl-wrap">
-            <svg id="cl-chart" role="img" aria-label="Models ranked by their score on the chosen clinical test"></svg>
+            <svg id="cl-chart" role="img" aria-label="Models ranked by their score on the chosen stress test"></svg>
             <div class="sb-tip lb-tip" id="cl-tip" role="tooltip" hidden></div>
           </div>
         </div>
@@ -369,7 +370,7 @@
     </div>
   </footer>
 
-  <script src="./theme.js?v=1797353117" defer></script>
-  <script src="./app.js?v=1797353117" defer></script>
+  <script src="./theme.js?v=1797354115" defer></script>
+  <script src="./app.js?v=1797354115" defer></script>
 </body>
 </html>

@@ -263,7 +263,7 @@
     ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => window.addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
     chartsIn.then(() => {
       const h = location.hash.slice(1);
-      const id = /^task\//.test(h) ? 'signals' : ['method', 'signals', 'tasks'].includes(h) ? h : null;
+      const id = /^task\//.test(h) ? 'signals' : h === 'clinical' ? 'stress' : ['stress', 'method', 'signals', 'tasks'].includes(h) ? h : null;
       if (id && !moved) scrollToId(id, true);
     });
 
@@ -3039,7 +3039,7 @@
   const CL_PHONE_ROWS = 12;
 
   async function initClinical() {
-    const sec = $('clinical');
+    const sec = $('stress');
     if (!sec) return;
     try {
       const res = await fetch(CL_URL, { cache: 'no-cache' });
