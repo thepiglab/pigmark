@@ -248,8 +248,7 @@
     buildToolbar();
     buildExplorerChrome();
     buildTable();
-    initLeaderboard();
-    initClinical();
+    const chartsIn = Promise.allSettled([initLeaderboard(), initClinical()]);
 
     measureStage();
     computeLayout();
@@ -258,6 +257,15 @@
     updateAtlasChrome();
 
     if (!route(true)) openTask(S.byId.has('siena') ? 'siena' : S.order[0], { sync: false });
+    // A link to a section below the charts jumps before they have loaded; once they are in, they push the target
+    // down, so jump again, unless the reader has already started moving
+    let moved = false;
+    ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => window.addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
+    chartsIn.then(() => {
+      const h = location.hash.slice(1);
+      const id = /^task\//.test(h) ? 'signals' : ['method', 'signals', 'tasks'].includes(h) ? h : null;
+      if (id && !moved) scrollToId(id, true);
+    });
 
     window.addEventListener('hashchange', () => route(false));
     document.addEventListener('keydown', onKey);
@@ -433,7 +441,7 @@
       e.preventDefault();
     }
   }
-  // ← / → belong to §02 only while it covers the middle of the window
+  // ← / → belong to §05 (examples) only while it covers the middle of the window
   function signalsInView() {
     const r = $('signals').getBoundingClientRect();
     const mid = window.innerHeight / 2;
@@ -1999,7 +2007,7 @@
     $('task-count').textContent = `${list.length} / ${S.order.length}`;
   }
 
-  // ═════════════════════════ LEADERBOARD (§05) ═════════════════════════
+  // ═════════════════════════ LEADERBOARD (§02) ═════════════════════════
   const LB_URL = './data/leaderboard.json';
   const LB_TRACKS = [
     ['T3_finetune_e2e', 'T3 5-Fold E2E', 'T3 E2E'],

@@ -530,7 +530,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .ttable .doc:hover { color: var(--ink); }
 .t-empty { margin: 0; padding: 28px; text-align: center; color: var(--ink-3); font-family: var(--font-serif); font-style: italic; }
 
-/* ───────────────────────── §05 Leaderboard ───────────────────────── */
+/* ───────────────────────── §02 Leaderboard ───────────────────────── */
 .lb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 14px; min-width: 0; }
 #lb-sub { display: none; }
 .lb-empty #lb-sub { display: block; }
@@ -681,7 +681,7 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-notes li::marker { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-4); }
 @media (max-width: 760px) { .lb-notes { columns: 1; } }
 
-/* ───────────────────────── §06 Clinical ───────────────────────── */
+/* ───────────────────────── §03 Clinical ───────────────────────── */
 .cl-about { display: grid; margin: -14px 0 24px; }
 .cl-panel { grid-area: 1 / 1; visibility: hidden; opacity: 0; }
 .cl-panel.on { visibility: visible; opacity: 1; animation: cl-in 0.32s var(--ease, ease) both; }
