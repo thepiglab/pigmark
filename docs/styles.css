@@ -199,11 +199,13 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .link-down:hover { color: var(--accent); }
 
 .kpis {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); margin: 22px 0 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr) minmax(0, 1.1fr); margin: 22px 0 0;
   border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule-2);
 }
 .kpi { padding: 14px 0 12px 12px; border-left: 1px solid var(--rule-2); min-width: 0; }
 .kpi:first-child { padding-left: 0; border-left: 0; }
+.kpi-r2 { cursor: help; }
+.kpi-r2 dt { text-decoration: underline dotted var(--rule); text-underline-offset: 3px; white-space: nowrap; }
 .kpi dd {
   margin: 0; font-size: clamp(24px, 2.2vw, 34px); font-weight: 250; letter-spacing: -0.03em; line-height: 1;
   font-variation-settings: "opsz" 32, "ROND" 0; font-feature-settings: "tnum", "ss02"; white-space: nowrap;
@@ -892,7 +894,7 @@ button, a, label, th, tr, .arc, .pt { touch-action: manipulation; }
   /* details panel */
   .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .kpi { grid-column: span 2; padding: 12px 0 11px 10px; }
-  .kpi:nth-child(n + 4) { grid-column: span 3; border-top: 1px solid var(--rule-2); }
+  .kpi:nth-child(n + 4) { grid-column: span 2; border-top: 1px solid var(--rule-2); }
   .kpi:nth-child(4) { padding-left: 0; border-left: 0; }
   .fl-btn { grid-template-columns: 10px minmax(0, 1fr) 36px 42px; gap: 10px; padding-top: 11px; padding-bottom: 11px; }
 

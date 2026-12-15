@@ -29,7 +29,7 @@
   };
   const FIELD_FALLBACK = ['#B4283C', '#2340A8', '#0B7A5C', '#C98A0B'];
   const SUITE_NOTE = {
-    lite: '2 open tasks per field · r = 0.99 vs. Full',
+    lite: '2 open tasks per field',
     open: 'every openly downloadable dataset',
     clinical: 'every clinical & ICU task',
     full: 'every task in the benchmark',
@@ -219,7 +219,87 @@
     psd: null,
     sort: { key: null, dir: 1 },
     filter: { q: '', fields: new Set() },
+    r2m: null,
   };
+
+  function pearsonR(xs, ys) {
+    const n = xs.length;
+    if (n < 3) return null;
+    let mx = 0, my = 0;
+    for (let i = 0; i < n; i++) { mx += xs[i]; my += ys[i]; }
+    mx /= n; my /= n;
+    let num = 0, dx = 0, dy = 0;
+    for (let i = 0; i < n; i++) {
+      const a = xs[i] - mx, b = ys[i] - my;
+      num += a * b; dx += a * a; dy += b * b;
+    }
+    const den = Math.sqrt(dx * dy);
+    return den > 1e-12 ? clamp(num / den, -1, 1) : null;
+  }
+
+  function buildR2Model() {
+    const allIds = (S.suites.full || S.order || []).slice();
+    if (!allIds.length || !LB.models.length) return;
+    const track = 'T3_finetune_e2e';
+    const complete = LB.models.filter((mm) => allIds.every((id) => mm.per_task && mm.per_task[id] && mm.per_task[id][track] && mm.per_task[id][track].mean != null));
+    if (complete.length < 3) return;
+    const n = complete.length;
+    const byTask = new Map(allIds.map((id) => [id, complete.map((mm) => mm.per_task[id][track].mean)]));
+    const fullMean = new Array(n).fill(0);
+    allIds.forEach((id) => {
+      const col = byTask.get(id);
+      for (let i = 0; i < n; i++) fullMean[i] += col[i];
+    });
+    for (let i = 0; i < n; i++) fullMean[i] /= allIds.length;
+    S.r2m = { allIds, byTask, fullMean, n, cache: new Map() };
+  }
+
+  function subsetR2(ids) {
+    const m = S.r2m;
+    if (!m || !ids || !ids.length) return null;
+    const uniqIds = uniq(ids).filter((id) => m.byTask.has(id)).sort();
+    const k = uniqIds.length;
+    if (!k) return null;
+    const key = uniqIds.join(',');
+    if (m.cache.has(key)) return m.cache.get(key);
+    const n = m.n, N = m.allIds.length;
+    if (k === N) {
+      const res = { r2: 1, r: 1, r2Out: null, rOut: null, k, kOut: 0, n };
+      m.cache.set(key, res);
+      return res;
+    }
+    const sub = new Array(n).fill(0);
+    uniqIds.forEach((id) => {
+      const col = m.byTask.get(id);
+      for (let i = 0; i < n; i++) sub[i] += col[i];
+    });
+    for (let i = 0; i < n; i++) sub[i] /= k;
+    const r = pearsonR(sub, m.fullMean);
+    const kOut = N - k;
+    let rOut = null;
+    if (kOut > 0) {
+      const set = new Set(uniqIds);
+      const out = new Array(n).fill(0);
+      m.allIds.forEach((id) => {
+        if (set.has(id)) return;
+        const col = m.byTask.get(id);
+        for (let i = 0; i < n; i++) out[i] += col[i];
+      });
+      for (let i = 0; i < n; i++) out[i] /= kOut;
+      rOut = pearsonR(sub, out);
+    }
+    const res = { r2: r == null ? null : r * r, r, r2Out: rOut == null ? null : rOut * rOut, rOut, k, kOut, n };
+    m.cache.set(key, res);
+    return res;
+  }
+
+  const fmtR2 = (v) => (v == null || !isFinite(v) ? '—' : v.toFixed(2));
+  function r2Tip(st, label) {
+    if (!st || st.r2 == null) return 'Variance in the full 26-task benchmark explained by the current subset (fine-tuned T3).';
+    if (st.kOut === 0) return `All ${st.k} tasks — this is the full benchmark (R² = 1.00). Pick a suite or click any slice to see how closely a subset tracks it.`;
+    const out = st.r2Out != null ? ` Against the ${st.kOut} other tasks alone: R² = ${st.r2Out.toFixed(3)}.` : '';
+    return `How closely ${label} (${plural(st.k, 'task')}) tracks the full ${st.k + st.kOut}-task benchmark across ${st.n} fine-tuned (T3) models: R² = ${st.r2.toFixed(3)} (r = ${st.r.toFixed(3)}).${out}`;
+  }
 
   // ───────────────────────── boot ─────────────────────────
   document.addEventListener('DOMContentLoaded', init);
@@ -899,6 +979,7 @@
     const bs = n.benches.filter(inSuite);
     const chs = bs.map((b) => +b.channels || 0);
     return {
+      ids: bs.map((b) => b.id),
       tasks: bs.length,
       hours: bs.reduce((s, b) => s + (+b.approx_hours || 0), 0),
       subjects: bs.reduce((s, b) => s + (+b.subjects || 0), 0),
@@ -918,14 +999,16 @@
     } else if (n.kind === 'bench') {
       const b = n.b;
       const real = b.data_origin === 'real';
+      const st = subsetR2([b.id]);
       html = `<div class="t-k">${esc(b.subdomain)}</div><div class="t-n"><i style="background:${sw}"></i>${esc(b.short_name)}</div>
-        <div class="t-g"><span>channels</span><span>${esc(b.channels)}</span><span>hours</span><span>${esc(fmtFull(+b.approx_hours || 0))}</span><span>subjects</span><span>${esc(fmtFull(+b.subjects || 0))}</span><span>window</span><span>${esc(b.horizon_label || '')}</span><span>signal</span><span class="${real ? 'c-real' : 'c-synth'}">${real ? 'real excerpt' : 'synthetic'}</span></div>
+        <div class="t-g"><span>channels</span><span>${esc(b.channels)}</span><span>hours</span><span>${esc(fmtFull(+b.approx_hours || 0))}</span><span>subjects</span><span>${esc(fmtFull(+b.subjects || 0))}</span><span>window</span><span>${esc(b.horizon_label || '')}</span>${st && st.r2 != null ? `<span>R² vs full</span><span>${fmtR2(st.r2)}</span>` : ''}<span>signal</span><span class="${real ? 'c-real' : 'c-synth'}">${real ? 'real excerpt' : 'synthetic'}</span></div>
         <div class="t-h">${CLICK} to ${n === S.focus ? 'zoom out' : 'zoom · see examples'}</div>`;
     } else {
       const a = aggregate(n);
+      const st = subsetR2(a.ids);
       const share = S.focus && S.focus.value ? Math.round((100 * n.value) / S.focus.value) : 100;
       html = `<div class="t-k">${KIND_LABEL[n.kind]}</div><div class="t-n"><i style="background:${sw}"></i>${esc(n.kind === 'root' ? 'PigMark' : n.name)}</div>
-        <div class="t-g"><span>tasks</span><span>${a.tasks}</span><span>hours</span><span>${esc(fmtFull(a.hours))}</span><span>subjects</span><span>${esc(fmtFull(a.subjects))}</span><span>channels</span><span>${chRange(a)}</span>${n !== S.focus ? `<span>area</span><span>${share}%</span>` : ''}</div>
+        <div class="t-g"><span>tasks</span><span>${a.tasks}</span><span>hours</span><span>${esc(fmtFull(a.hours))}</span><span>subjects</span><span>${esc(fmtFull(a.subjects))}</span><span>channels</span><span>${chRange(a)}</span>${st && st.r2 != null ? `<span>R² vs full</span><span>${fmtR2(st.r2)}</span>` : ''}${n !== S.focus ? `<span>area</span><span>${share}%</span>` : ''}</div>
         <div class="t-h">${CLICK} ${n === S.focus ? (n.parent ? 'to zoom out' : 'a slice to zoom in') : 'to zoom in'}</div>`;
     }
     tip.innerHTML = html;
@@ -972,10 +1055,10 @@
     updateAtlasChrome();
   }
 
-  function animateNumber(el, to, fmt) {
-    const from = el._v == null ? 0 : el._v;
+  function animateNumber(el, to, fmt, continuous = false) {
+    const from = el._v == null ? (continuous ? to : 0) : el._v;
     el._v = to;
-    el.title = fmtFull(to);
+    el.title = continuous ? fmt(to) : fmtFull(to);
     if (REDUCED || from === to) { cancelAnimationFrame(el._raf); clearTimeout(el._to); el.textContent = fmt(to); return; }
     const t0 = performance.now();
     const dur = 600;
@@ -983,7 +1066,7 @@
     const step = (now) => {
       const t = Math.min(1, (now - t0) / dur);
       const v = lerp(from, to, ease(t));
-      el.textContent = fmt(t < 1 ? (to % 1 === 0 ? Math.round(v) : v) : to);
+      el.textContent = fmt(t < 1 ? (!continuous && to % 1 === 0 ? Math.round(v) : v) : to);
       if (t < 1) el._raf = requestAnimationFrame(step);
     };
     el._raf = requestAnimationFrame(step);
@@ -996,7 +1079,9 @@
     // suite note
     const ids = S.suites[S.suite] || [];
     const fieldsIn = uniq(S.benches.filter((b) => ids.includes(b.id)).map((b) => b.field)).length;
-    $('suite-note').innerHTML = `<b>${esc(titleCase(S.suite))}</b> · ${plural(ids.length, 'task')} · ${plural(fieldsIn, 'field')} · ${esc(SUITE_NOTE[S.suite] || '')}`;
+    const suiteSt = subsetR2(ids);
+    const suiteR2Bit = suiteSt && suiteSt.r2 != null && suiteSt.kOut > 0 ? ` · R² ${fmtR2(suiteSt.r2)} vs. full` : '';
+    $('suite-note').innerHTML = `<b>${esc(titleCase(S.suite))}</b> · ${plural(ids.length, 'task')} · ${plural(fieldsIn, 'field')} · ${esc(SUITE_NOTE[S.suite] || '')}${esc(suiteR2Bit)}`;
 
     // crumbs
     const chain = [];
@@ -1051,6 +1136,16 @@
     const chEl = $('kpi-channels');
     chEl.textContent = chRange(a);
     chEl.title = `${chRange(a)} channels`;
+    const r2St = subsetR2(a.ids);
+    const r2El = $('kpi-r2');
+    const r2Box = $('kpi-r2-box');
+    const focusLabel = f.kind === 'root' ? `${titleCase(S.suite)} suite` : (f.kind === 'bench' ? f.b.short_name : `${titleCase(S.suite)} › ${f.name}`);
+    if (r2El) {
+      if (r2St && r2St.r2 != null) animateNumber(r2El, r2St.r2, fmtR2, true);
+      else { r2El._v = null; r2El.textContent = '—'; }
+      r2El.removeAttribute('title');
+    }
+    if (r2Box) r2Box.dataset.tip = r2Tip(r2St, focusLabel);
 
     // list
     const list = $('focus-list');
@@ -1067,6 +1162,7 @@
         ['Rate', `${esc(b.sfreq_hz || b.sfreq)} Hz`],
         ['Protocol', esc((b.protocols || [b.protocol]).join(' · '))],
         ['Metric', esc(b.primary_metric)],
+        ...(r2St && r2St.r2 != null ? [['R² vs full', `${fmtR2(r2St.r2)} · r = ${r2St.r.toFixed(2)}${r2St.r2Out != null ? ` (other ${r2St.kOut}: R² ${fmtR2(r2St.r2Out)})` : ''}`]] : []),
         ['License', `${esc(b.license)} · ${esc(b.access)}`],
         ['Suites', esc((b.suites || []).map(titleCase).join(' · '))],
       ];
@@ -1076,7 +1172,9 @@
       const max = Math.max(...kids.map((c) => c.value), 1);
       list.innerHTML = kids.map((c) => {
         const ca = aggregate(c);
-        const sub = c.kind === 'bench' ? `${esc(c.b.channels)} ch` : plural(ca.tasks, 'task');
+        const cst = subsetR2(ca.ids);
+        const r2Sub = cst && cst.r2 != null ? ` · R² ${fmtR2(cst.r2)}` : '';
+        const sub = (c.kind === 'bench' ? `${esc(c.b.channels)} ch` : plural(ca.tasks, 'task')) + r2Sub;
         const val = S.area === 'count' ? `${Math.round((100 * c.value) / (f.value || 1))}%` : `${fmtNum(c.value)} ${AREA_UNIT[S.area]}`;
         return `<li><button type="button" class="fl-btn" data-key="${esc(c.key)}">
           <i class="sw" style="background:color-mix(in srgb, ${fieldVar(c.field)} ${100 * (RAMP[c.depth] || 0.5)}%, var(--sb-mix))"></i>
@@ -1877,7 +1975,7 @@
       const k = th.dataset.sort;
       if (S.sort.key === k) {
         if (S.sort.dir === 1) S.sort.dir = -1; else { S.sort.key = null; S.sort.dir = 1; }
-      } else { S.sort.key = k; S.sort.dir = ['hours', 'subjects', 'channels'].includes(k) ? -1 : 1; }
+      } else { S.sort.key = k; S.sort.dir = ['hours', 'subjects', 'channels', 'r2'].includes(k) ? -1 : 1; }
       document.querySelectorAll('#task-head th').forEach((x) => {
         if (x.dataset.sort === S.sort.key) x.setAttribute('aria-sort', S.sort.dir === 1 ? 'ascending' : 'descending');
         else x.removeAttribute('aria-sort');
@@ -1984,6 +2082,7 @@
       case 'hours': return +b.approx_hours || 0;
       case 'subjects': return +b.subjects || 0;
       case 'metric': return String(b.primary_metric || '').toLowerCase();
+      case 'r2': { const st = subsetR2([b.id]); return st && st.r2 != null ? st.r2 : -1; }
       default: return 0;
     }
   }
@@ -2005,6 +2104,7 @@
     const keys = S.suiteKeys;
     $('task-rows').innerHTML = list.map((b) => {
       const suites = keys.map((k) => `<span class="${(S.suites[k] || []).includes(b.id) ? 'on' : ''}" title="${esc(titleCase(k))}">${esc(k.charAt(0).toUpperCase())}</span>`).join('');
+      const st = subsetR2([b.id]);
       return `<tr data-id="${esc(b.id)}" tabindex="0" class="${b.id === S.picked ? 'active' : ''}">
         <td><div class="tn"><i style="background:${fieldVar(b.field)}"></i><b>${esc(b.short_name)}</b><code>${esc(b.id)}</code></div></td>
         <td>${esc(b.subdomain)}</td>
@@ -2013,12 +2113,17 @@
         <td class="num">${esc(fmtFull(+b.approx_hours || 0))}</td>
         <td class="num">${esc(fmtFull(+b.subjects || 0))}</td>
         <td class="metric" title="${esc(b.primary_metric)}">${esc(b.primary_metric)}</td>
+        <td class="num mono-s"${st && st.r2 != null ? ` data-tip="${esc(r2Tip(st, b.short_name))}"` : ''}>${fmtR2(st && st.r2)}</td>
         <td><span class="suites">${suites}</span></td>
         <td><a class="doc link-arrow" href="${docUrl(b.id)}" target="_blank" rel="noopener" aria-label="Task card for ${esc(b.short_name)}">card</a></td>
       </tr>`;
     }).join('');
     $('task-empty').hidden = list.length > 0;
-    $('task-count').textContent = `${list.length} / ${S.order.length}`;
+    const fltSt = subsetR2(list.map((b) => b.id));
+    const tc = $('task-count');
+    tc.textContent = fltSt && fltSt.r2 != null ? `${list.length} / ${S.order.length} · R² ${fmtR2(fltSt.r2)}` : `${list.length} / ${S.order.length}`;
+    if (fltSt && fltSt.r2 != null) tc.dataset.tip = r2Tip(fltSt, 'this filtered subset');
+    else delete tc.dataset.tip;
   }
 
   // ═════════════════════════ LEADERBOARD (§02) ═════════════════════════
@@ -2161,6 +2266,9 @@
     if (!data || !Array.isArray(data.models) || !data.models.length) { sec.classList.add('lb-empty'); return; }
     LB.data = data;
     LB.models = data.models;
+    buildR2Model();
+    updateAtlasChrome();
+    renderRows();
     const m0 = LB.models[0];
 
     // controls
@@ -2834,7 +2942,10 @@
   // ── Table 2: model × benchmark ──
   const mxKeys = () => ['lite', 'open', 'clinical', 'full'].filter((k) => S.suites[k]);
   function buildMatrix() {
-    $('mx-suite').innerHTML = mxKeys().map((k) => `<button type="button" role="radio" data-k="${k}" aria-checked="${k === LB.suite}">${esc(titleCase(k))}<span class="n">${S.suites[k].length}</span></button>`).join('');
+    $('mx-suite').innerHTML = mxKeys().map((k) => {
+      const st = subsetR2(S.suites[k]);
+      return `<button type="button" role="radio" data-k="${k}" aria-checked="${k === LB.suite}"${st && st.r2 != null ? ` data-tip="${esc(r2Tip(st, `${titleCase(k)} suite`))}"` : ''}>${esc(titleCase(k))}<span class="n">${S.suites[k].length}</span></button>`;
+    }).join('');
     $('mx-suite').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-k]');
       if (!b) return;
