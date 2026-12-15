@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=1797352040" />
-  <link rel="stylesheet" href="./themes.css?v=1797352040" />
+  <link rel="stylesheet" href="./styles.css?v=1797352729" />
+  <link rel="stylesheet" href="./themes.css?v=1797352729" />
   <script>
     // a returning visitor's light/dark choice, before first paint
     try { if (localStorage.getItem('pigmark-mode') === 'dark') Object.assign(document.documentElement.dataset, { mode: 'dark', palette: 'soil' }); } catch (e) {}
@@ -34,8 +34,7 @@
         <a href="#leaderboard">Leaderboard</a>
         <a href="#clinical">Clinical</a>
         <a href="#method">Method</a>
-        <a href="#signals">Examples</a>
-        <a href="#tasks">Tasks</a>
+        <a href="#signals">Tasks</a>
       </nav>
       <a class="nav-gh" href="https://github.com/thepiglab/pigmark" target="_blank" rel="noopener">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -257,7 +256,7 @@
       <div class="wrap">
         <header class="sec-head">
           <span class="sec-num">§05</span>
-          <h2 id="signals-h">Examples</h2>
+          <h2 id="signals-h">Tasks</h2>
           <p class="sec-sub">3 annotated examples per task · hover for time &amp; voltage</p>
         </header>
 
@@ -322,47 +321,39 @@
           </div>
           <p class="attrib" id="wf-attrib"></p>
         </div>
-      </div>
-    </section>
+        <div class="t-fold" id="tasks">
+          <button class="t-tog" id="t-tog" type="button" aria-expanded="false" aria-controls="t-all"><span>Compare all <span id="t-n">26</span> tasks</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+          <div class="t-all" id="t-all" inert><div>
+            <div class="tbar">
+              <label class="search">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.5 3.5"/></svg>
+                <input id="task-search" type="search" placeholder="Search tasks, metrics, licenses…" autocomplete="off" aria-label="Search tasks" />
+              </label>
+              <div class="chips" id="field-chips" role="group" aria-label="Filter by field"></div>
+              <span class="t-count mono" id="task-count"></span>
+            </div>
 
-    <!-- ───────────────────────── Tasks ───────────────────────── -->
-    <section class="section" id="tasks" aria-labelledby="tasks-h">
-      <div class="wrap">
-        <header class="sec-head">
-          <span class="sec-num">§06</span>
-          <h2 id="tasks-h">Tasks</h2>
-          <p class="sec-sub">click a row to see its examples</p>
-        </header>
-
-        <div class="tbar">
-          <label class="search">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.5 3.5"/></svg>
-            <input id="task-search" type="search" placeholder="Search tasks, metrics, licenses…" autocomplete="off" aria-label="Search tasks" />
-          </label>
-          <div class="chips" id="field-chips" role="group" aria-label="Filter by field"></div>
-          <span class="t-count mono" id="task-count"></span>
+            <div class="table-wrap all">
+              <table class="ttable">
+                <thead>
+                  <tr id="task-head">
+                    <th data-sort="name" scope="col">Task</th>
+                    <th data-sort="subdomain" scope="col">Sub-domain</th>
+                    <th data-sort="channels" class="num" scope="col">Ch</th>
+                    <th data-sort="window" scope="col">Window</th>
+                    <th data-sort="hours" class="num" scope="col">Hours</th>
+                    <th data-sort="subjects" class="num" scope="col">Subjects</th>
+                    <th data-sort="metric" scope="col">Metric</th>
+                    <th scope="col">Suites</th>
+                    <th scope="col"><span class="sr">Task card</span></th>
+                  </tr>
+                </thead>
+                <tbody id="task-rows"></tbody>
+              </table>
+              <p class="t-empty" id="task-empty" hidden>No tasks match.</p>
+            </div>
+          </div></div>
         </div>
-
-        <div class="table-wrap">
-          <table class="ttable">
-            <thead>
-              <tr id="task-head">
-                <th data-sort="name" scope="col">Task</th>
-                <th data-sort="subdomain" scope="col">Sub-domain</th>
-                <th data-sort="channels" class="num" scope="col">Ch</th>
-                <th data-sort="window" scope="col">Window</th>
-                <th data-sort="hours" class="num" scope="col">Hours</th>
-                <th data-sort="subjects" class="num" scope="col">Subjects</th>
-                <th data-sort="metric" scope="col">Metric</th>
-                <th scope="col">Suites</th>
-                <th scope="col"><span class="sr">Task card</span></th>
-              </tr>
-            </thead>
-            <tbody id="task-rows"></tbody>
-          </table>
-          <p class="t-empty" id="task-empty" hidden>No tasks match.</p>
-        </div>
-        <button class="m-all" type="button" aria-expanded="false"><span class="m-a">All 26 tasks</span><span class="m-b">Show fewer</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
       </div>
     </section>
   </main>
@@ -378,7 +369,7 @@
     </div>
   </footer>
 
-  <script src="./theme.js?v=1797352040" defer></script>
-  <script src="./app.js?v=1797352040" defer></script>
+  <script src="./theme.js?v=1797352729" defer></script>
+  <script src="./app.js?v=1797352729" defer></script>
 </body>
 </html>

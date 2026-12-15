@@ -1263,6 +1263,7 @@
       `${b.channels} ch`, b.montage, b.horizon_label, `${b.sfreq_hz || b.sfreq} Hz`,
       b.task_type === 'regression' ? 'regression' : `${b.n_classes || (b.classes || []).length} classes`,
       b.primary_metric,
+      +b.approx_hours ? `${fmtFull(+b.approx_hours)} h` : '', +b.subjects ? `${fmtFull(+b.subjects)} subjects` : '',
     ].filter(Boolean);
     $('wf-meta').innerHTML = chips.map((c) => `<span>${esc(c)}</span>`).join('');
     const real = wf ? wf.real : b.data_origin === 'real';
@@ -1897,6 +1898,19 @@
       if (tr && e.target === tr) { e.preventDefault(); openTask(tr.dataset.id, { hash: true, scroll: true, sync: true }); }
     });
     renderRows();
+
+    // the table sits folded under the viewer
+    const tog = $('t-tog'), all = $('t-all');
+    $('t-n').textContent = S.order.length;
+    const fold = (open) => {
+      tog.setAttribute('aria-expanded', String(open));
+      all.classList.toggle('open', open);
+      all.inert = !open;
+    };
+    tog.addEventListener('click', () => fold(tog.getAttribute('aria-expanded') !== 'true'));
+    const viaHash = () => { if (location.hash === '#tasks') fold(true); };
+    window.addEventListener('hashchange', viaHash);
+    viaHash();
   }
 
   // ── sliding pill: each .seg gets an inverted copy of its labels, clipped to the chosen button.
