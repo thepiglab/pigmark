@@ -28,6 +28,13 @@
     'Cognitive & Biomarkers': '--f-cog',
   };
   const FIELD_FALLBACK = ['#B4283C', '#2340A8', '#0B7A5C', '#C98A0B'];
+  // what each suite is, under the suite name and on its button
+  const SUITE_ABOUT = {
+    full: 'All 26 tasks across the 4 fields. The PigMark score is the average over these.',
+    open: 'The 19 tasks whose data anyone can download without a data-use agreement, so results can be reproduced end to end.',
+    clinical: 'The 10 Clinical & ICU tasks: seizures, abnormal EEG, ICU patterns and neonatal monitoring.',
+    lite: '8 openly downloadable tasks, 2 from each field, for a quick run. R² vs Full shows how closely it ranks models like the full score.',
+  };
   const SUITE_NOTE = {
     lite: '2 open tasks per field',
     open: 'every openly downloadable dataset',
@@ -1030,7 +1037,7 @@
   // ── toolbar, crumbs, focus panel ──
   function buildToolbar() {
     const pills = $('suite-pills');
-    pills.innerHTML = S.suiteKeys.map((k) => `<button type="button" role="radio" data-suite="${esc(k)}" aria-checked="${k === S.suite}">${esc(titleCase(k))}<span class="n">${(S.suites[k] || []).length}</span></button>`).join('');
+    pills.innerHTML = S.suiteKeys.map((k) => `<button type="button" role="radio" data-suite="${esc(k)}" aria-checked="${k === S.suite}"${SUITE_ABOUT[k] ? ` data-tip="${esc(SUITE_ABOUT[k])}"` : ''}>${esc(titleCase(k))}<span class="n">${(S.suites[k] || []).length}</span></button>`).join('');
     pills.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-suite]');
       if (b) setSuite(b.dataset.suite);
@@ -1111,7 +1118,7 @@
 
     const kids = f.children.filter((c) => c.value > 0);
     let summary = '';
-    if (f.kind === 'root') { const ar = aggregate(f); summary = `${ar.real} real train-split EEG excerpts · ${ar.tasks - ar.real} synthetic illustrations.`; }
+    if (f.kind === 'root') summary = esc(SUITE_ABOUT[S.suite] || '');
     else if (f.kind === 'field' || f.kind === 'sub') summary = `<span class="b-x">${kids.map((c) => esc(c.name)).join(' · ')}</span>`;
     else summary = esc(f.b.what_models_look_for || f.b.what_it_measures || f.b.paradigm || '');
     $('focus-summary').innerHTML = summary;
