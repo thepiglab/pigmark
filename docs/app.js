@@ -174,6 +174,20 @@
     }
     return w;
   }
+  // inked height of a label above and below its centre line (SVG dominant-baseline="central"), so p and g tails count
+  function textInk(s, size, weight) {
+    const k = `ink|${weight}|${size}|${s}`;
+    let v = mcache.get(k);
+    if (v === undefined) {
+      mctx.font = `${weight} ${size}px ${T.ui}`;
+      mctx.textBaseline = 'middle';
+      const mt = mctx.measureText(s);
+      mctx.textBaseline = 'alphabetic';
+      v = { up: Math.max(mt.actualBoundingBoxAscent || 0, size * 0.42), dn: Math.max(mt.actualBoundingBoxDescent || 0, size * 0.3) };
+      mcache.set(k, v);
+    }
+    return v;
+  }
 
   // ───────────────────────── state ─────────────────────────
   const S = {
@@ -2231,7 +2245,7 @@
       g.classList.toggle('dim', !!focus && id !== focus);
     });
     document.querySelectorAll('#pareto .base').forEach((g) => g.classList.toggle('on', focus === BASE_ID));
-    document.querySelectorAll('#pareto .pt-lbl').forEach((t) => t.classList.toggle('dim', !!focus && t.dataset.id !== focus));
+    document.querySelectorAll('#pareto :is(.pt-lbl, .leader)').forEach((t) => t.classList.toggle('dim', !!focus && t.dataset.id !== focus));
     document.querySelectorAll('#lb-rows tr, #mx-rows tr').forEach((tr) => {
       tr.classList.toggle('hover', tr.dataset.id === focus);
     });
@@ -2309,6 +2323,9 @@
     let y0 = Math.min(...pts.map((p) => p.lo)), y1 = Math.max(...pts.map((p) => p.hi));
     const yp = (y1 - y0 || 1) * 0.08;
     y0 -= yp; y1 += yp;
+    // keep room above the best score for its label, however short the chart is
+    const head = 24 / ph;
+    y1 = Math.max(y1, (y1 - yp - head * y0) / (1 - head));
     const yOf = (v) => m.t + (1 - (v - y0) / (y1 - y0)) * ph;
     const yTicks = niceTicksLin(y0, y1, 5).filter((v) => v >= y0 && v <= y1);
 
@@ -2355,7 +2372,10 @@
     const R = 4.5;
     const targets = new Map(pts.map((p) => [p.id, { x: p.off ? (xd.higher ? m.l + pw : m.l) : xOf(p.x), y: yOf(p.y), lo: yOf(p.lo), hi: yOf(p.hi) }]));
     // labels: greedy candidate placement avoiding other labels, every marker and the frontier path
-    const boxes = pts.map((p) => { const t = targets.get(p.id); return { x0: t.x - R - 2, x1: t.x + R + 2, y0: t.y - R - 2, y1: t.y + R + 2 }; });
+    // a marker's outer edge: frontier points wear a ring (r R+3, 1px stroke); the rest are about R+1 across
+    const ringOf = (p) => (frontIds.has(p.id) ? R + 3.5 : R + 1.5);
+    const boxes = pts.map((p) => { const t = targets.get(p.id), e = ringOf(p) + 1; return { x0: t.x - e, x1: t.x + e, y0: t.y - e, y1: t.y + e }; });
+    const bars = pts.map((p) => { const t = targets.get(p.id); return { x0: t.x - 4, x1: t.x + 4, y0: Math.min(t.hi, t.y), y1: Math.max(t.lo, t.y) }; });
     const segs = [];
     for (let i = 0; i < fx.length; i++) {
       const xEnd = i + 1 < fx.length ? fx[i + 1][0] : edge;
@@ -2392,26 +2412,51 @@
     const labelled = (p) => p !== base && (!compact || p.id === BASE_ID || frontIds.has(p.id));
     // [anchor, dx, dy] — E (default), N, NE, SE, S, W, NW, SW, then wider fallbacks
     const CANDS = [['start', 8, 0], ['middle', 0, -14], ['start', 6, -12], ['start', 6, 12], ['middle', 0, 15], ['end', -8, 0], ['end', -6, -12], ['end', -6, 12],
-      ['start', 10, -24], ['start', 10, 24], ['end', -10, -24], ['end', -10, 24], ['middle', 0, -28], ['middle', 0, 29]];
+      ['start', 10, -24], ['start', 10, 24], ['end', -10, -24], ['end', -10, 24], ['middle', 0, -28], ['middle', 0, 29],
+      ['start', 26, 0], ['end', -26, 0], ['start', 14, -38], ['start', 14, 38], ['end', -14, -38], ['end', -14, 38], ['middle', 0, -44], ['middle', 0, 44],
+      ['start', 16, -56], ['middle', 0, -60], ['end', -16, -56], ['start', 18, -74], ['middle', 0, -78], ['start', 40, -30], ['start', 40, 30]];
+    // nothing may sit on a marker: a label's outline keeps clear of every other point's edge too
+    const onMarker = (r, q) => { const z = targets.get(q.id); return Math.hypot(clamp(z.x, r.x0, r.x1) - z.x, clamp(z.y, r.y0, r.y1) - z.y) < ringOf(q) + 2.5; };
+    // a label's ink plus its 2px plot-coloured outline keeps this far off its own marker's edge, and off its error bar
+    const GAP = 3.5;
     const lbls = pts.slice().sort((p1, p2) => ((frontIds.has(p2.id) ? 1 : 0) - (frontIds.has(p1.id) ? 1 : 0)) || (p2.y - p1.y)).map((p) => {
       const t = targets.get(p.id);
       const name = p.id === BASE_ID ? 'Bandpower' : p.m.model_name || p.id;
-      const w = textW(name, 11, 520) / 1.08;
-      const h = 13;
+      const wt = p.id === BASE_ID ? 600 : isOurs(p.m.model_family) ? 650 : 520;
+      const w = textW(name, 11, wt);
+      const ink = textInk(name, 11, wt);
+      const h = ink.up + ink.dn;
+      const ring = ringOf(p) + GAP;
+      const bar = { x0: t.x - 4 - GAP, x1: t.x + 4 + GAP, y0: Math.min(t.hi, t.y) - 0.5 - GAP, y1: Math.max(t.lo, t.y) + 0.5 + GAP };
+      const rectAt = (anchor, x, y) => { const x0 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2; return { x0, x1: x0 + w, y0: y - ink.up, y1: y + ink.dn }; };
+      const clear = (r) => Math.hypot(clamp(t.x, r.x0, r.x1) - t.x, clamp(t.y, r.y0, r.y1) - t.y) >= ring && !hit(r, bar);
       let best = null, bestScore = Infinity;
       CANDS.forEach(([anchor, dx, dy], ci) => {
-        const x = t.x + dx, y = t.y + dy;
-        const x0 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
-        const r = { x0, x1: x0 + w, y0: y - h / 2, y1: y + h / 2 };
-        let score = ci * 0.6;
+        // slide the label straight out along its direction until it clears the marker's ring and the error bar
+        const d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+        let x = t.x + dx, y = t.y + dy, r = rectAt(anchor, x, y);
+        for (let k = 0; k < 80 && !clear(r); k++) { x += ux; y += uy; r = rectAt(anchor, x, y); }
+        let score = ci * 0.6 + Math.max(0, Math.hypot(x - t.x, y - t.y) - d) * 0.15;
         if (r.x0 < m.l + 2 || r.x1 > m.l + pw - 2 || r.y0 < m.t + 2 || r.y1 > m.t + ph - 2) score += 1000;
-        placed.forEach((q) => { if (hit(r, q)) score += 100; });
-        boxes.forEach((q, qi) => { if (hit(r, q)) score += pts[qi].id === p.id ? 200 : 60; });
+        const pad = { x0: r.x0 - 1.5, x1: r.x1 + 1.5, y0: r.y0 - 1.5, y1: r.y1 + 1.5 };
+        placed.forEach((q) => { if (hit(pad, q)) score += 100; });
+        // and it should read as belonging to its own point: nearer to it than to any other marker
+        const dOwn = Math.hypot(clamp(t.x, r.x0, r.x1) - t.x, clamp(t.y, r.y0, r.y1) - t.y);
+        let amb = 0;
+        pts.forEach((q) => {
+          if (q === p) return;
+          if (onMarker(r, q)) score += 100;
+          const z = targets.get(q.id);
+          const dq = Math.hypot(clamp(z.x, r.x0, r.x1) - z.x, clamp(z.y, r.y0, r.y1) - z.y);
+          amb = Math.max(amb, dq < dOwn + 1 ? 45 : dq < dOwn * 1.5 + 4 ? 8 : 0);
+        });
+        score += amb;
+        bars.forEach((q, qi) => { if (pts[qi] !== p && hit(r, q)) score += 12; });
         segs.forEach((q) => { if (hit(r, q)) score += 25; });
-        if (score < bestScore) { bestScore = score; best = { id: p.id, name, w, anchor, side: anchor, x, y, h, r, far: Math.hypot(dx, dy) > 18 }; }
+        if (score < bestScore) { bestScore = score; best = { id: p.id, name, w, anchor, x, y, h, r, ring: ringOf(p) }; }
       });
       const mustShow = frontIds.has(p.id) && !compact; // on phones a label that would overlap is dropped
-      best.show = labelled(p) && (mustShow || bestScore < 95);
+      best.show = labelled(p) && (mustShow || bestScore < 60); // the rest name themselves on hover
       if (best.show) placed.push(best.r);
       return best;
     });
@@ -2464,12 +2509,12 @@
         if (!l || !l.show) return;
         const nx = clamp(t.x, l.r.x0, l.r.x1), ny = clamp(t.y, l.r.y0, l.r.y1);
         const d = Math.hypot(nx - t.x, ny - t.y);
-        if (d <= R + 10) return;
+        if (d <= l.ring + 9) return;
         const ux = (nx - t.x) / d, uy = (ny - t.y) / d;
         const ln = document.createElementNS(SVGNS, 'line');
         ln.setAttribute('class', 'leader');
         ln.dataset.id = p.id;
-        ln.setAttribute('x1', (t.x + ux * (R + 2)).toFixed(1)); ln.setAttribute('y1', (t.y + uy * (R + 2)).toFixed(1));
+        ln.setAttribute('x1', (t.x + ux * (l.ring + 1.5)).toFixed(1)); ln.setAttribute('y1', (t.y + uy * (l.ring + 1.5)).toFixed(1));
         ln.setAttribute('x2', (nx - ux * 1.5).toFixed(1)); ln.setAttribute('y2', (ny - uy * 1.5).toFixed(1));
         gLbl.insertBefore(ln, gLbl.firstChild);
       });
@@ -2582,8 +2627,11 @@
         lines.push({ id: mm.model_id, top: P.top, pts });
         const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
         const marks = (cls, draw) => `<g class="${cls}">${pts.map((p) => `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)})">${draw}</g>`).join('')}</g>`;
-        const lp = pts[pts.length - 1];
-        out += `<g class="sc-line${stone ? ' stone' : ''}${isOurs(mm.model_family) ? ' is-ours' : ''}" data-id="${esc(mm.model_id)}"><path d="${d}"/>${marks('m-off', glyph(mm.model_family, 1.9, '', stone ? T.ink3 : T.ink4))}${marks('m-on', glyph(mm.model_family, 3.6))}<text x="${lp[0] - 6}" y="${Math.max(P.top + 12, lp[1] - 9).toFixed(1)}" text-anchor="end" class="sc-lbl">${esc(mm.model_name)}</text></g>`;
+        const lp = pts[pts.length - 1], pv = pts[pts.length - 2];
+        // the name sits above the last marker; near the panel's top it moves beside it when the line climbs in, else below
+        const nearTop = lp[1] - 17 < P.top + 2, climbs = pv && pv[1] - lp[1] > 12;
+        const lx = nearTop && climbs ? lp[0] - 9 : lp[0] - 6, ly = !nearTop ? lp[1] - 9 : climbs ? lp[1] + 4 : lp[1] + 16;
+        out += `<g class="sc-line${stone ? ' stone' : ''}${isOurs(mm.model_family) ? ' is-ours' : ''}" data-id="${esc(mm.model_id)}"><path d="${d}"/>${marks('m-off', glyph(mm.model_family, 1.9, '', stone ? T.ink3 : T.ink4))}${marks('m-on', glyph(mm.model_family, 3.6))}<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="end" class="sc-lbl">${esc(mm.model_name)}</text></g>`;
       });
     });
     const bl = (b) => String(b).replace(/ch$/, '').replace('-', '–');

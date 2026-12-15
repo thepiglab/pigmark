@@ -568,6 +568,8 @@ button { font: inherit; color: inherit; font-feature-settings: inherit; font-var
 .lb-plot .pt.is-hover .wh, .lb-plot .pt.is-hover .cap { stroke: var(--accent); }
 .lb-plot .pt.dim, .lb-plot .pt-lbl.dim { opacity: 0.35; }
 .lb-plot .pt-lbl.off { display: none; }
+.lb-plot .leader { stroke: var(--ink-3); stroke-width: 0.75; opacity: 0.7; transition: opacity 0.16s; }
+.lb-plot .leader.dim { opacity: 0.25; }
 .lb-plot .pt-lbl { paint-order: stroke; stroke: var(--plot-bg); stroke-width: 4px; stroke-linejoin: round; font-family: var(--font-ui); font-size: 11px; font-weight: 520; font-variation-settings: "opsz" 9, "ROND" 20; fill: var(--ink-2); pointer-events: none; transition: opacity 0.16s; }
 .lb-plot .pt-lbl.is-ours { fill: var(--ink); font-weight: 650; }
 .lb-plot .pt-lbl.is-base { fill: var(--accent); font-weight: 600; }
