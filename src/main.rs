@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use pigmark::catalog::Suite;
 use pigmark::coords::MontageKind;
 use pigmark::dsp::{NativeView, PrepareConfig};
-use pigmark::{dispatch, dsp, fetch, leaderboard, plan, probe, runner};
+use pigmark::{dispatch, dsp, fetch, gpangolin, leaderboard, plan, probe, runner};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -39,7 +39,7 @@ enum Action {
         #[arg(long)]
         strict: bool,
     },
-    /// Pure-Rust EEG DSP pipeline: EDF/BDF/NPY -> filtered, resampled, coordinate-pinned bundle.
+    /// Pure-Rust EEG DSP pipeline: EDF/BDF/NPY/MAT -> filtered, resampled, coordinate-pinned bundle.
     Prepare {
         #[arg(long)]
         manifest: PathBuf,
@@ -63,6 +63,35 @@ enum Action {
         also_reve_view: bool,
         #[arg(long, value_enum, default_value_t = MontageKind::Auto)]
         montage: MontageKind,
+    },
+    /// Pure-Rust g.Pangolin 256-ch uHD EEG pipeline: S1..S5 .zip/.mat -> multi-view PigMark bundle + splits.
+    PrepareGpangolin {
+        /// Directory containing S1.zip..S5.zip or extracted S1/..S5/ subject folders.
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        /// Optional comma-separated subject subset (e.g. S1,S2). Defaults to all found S1..S5.
+        #[arg(long)]
+        subjects: Option<String>,
+        #[arg(long, default_value_t = 200)]
+        sfreq: u32,
+        #[arg(long, default_value_t = 0.0)]
+        pre_cue_sec: f64,
+        #[arg(long, default_value_t = 5.0)]
+        post_cue_sec: f64,
+        #[arg(long, default_value_t = 0.3)]
+        low_hz: f64,
+        #[arg(long, default_value_t = 75.0)]
+        high_hz: f64,
+        #[arg(long, default_value_t = 60.0)]
+        notch_hz: f64,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        also_reve_view: bool,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        also_ubm_view: bool,
+        #[arg(long)]
+        also_uv_view: bool,
     },
     /// Freeze an experiment matrix and record checkpoint hashes.
     Plan {
@@ -194,6 +223,42 @@ fn main() -> Result<()> {
                 montage,
             })?;
             println!("Prepared {n} epochs in {}", out.display());
+        }
+        Action::PrepareGpangolin {
+            input,
+            out,
+            subjects,
+            sfreq,
+            pre_cue_sec,
+            post_cue_sec,
+            low_hz,
+            high_hz,
+            notch_hz,
+            also_reve_view,
+            also_ubm_view,
+            also_uv_view,
+        } => {
+            let subj_vec = subjects.map(|s| {
+                s.split(',')
+                    .map(|x| x.trim().to_owned())
+                    .filter(|x| !x.is_empty())
+                    .collect()
+            });
+            let n = gpangolin::prepare_gpangolin(&gpangolin::GpangolinPrepareConfig {
+                input,
+                output: out.clone(),
+                subjects: subj_vec,
+                sfreq,
+                pre_cue_sec,
+                post_cue_sec,
+                low_hz,
+                high_hz,
+                notch_hz: if notch_hz > 0.0 { Some(notch_hz) } else { None },
+                also_reve_view,
+                also_ubm_view,
+                also_uv_view,
+            })?;
+            println!("Prepared {n} g.Pangolin epochs in {}", out.display());
         }
         Action::Plan { config, output } => {
             let trials = plan::create(&config, &output)?;

@@ -64,6 +64,7 @@ pub enum Architecture {
     Peeg,
     Labram,
     Eegpt,
+    UniversalBrain,
 }
 
 #[derive(Deserialize)]
@@ -191,7 +192,7 @@ pub struct DataRef {
     pub version: String,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Partition {
     pub train: Vec<usize>,
     pub validation: Vec<usize>,

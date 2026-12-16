@@ -6,11 +6,13 @@ from .csbrain import CSBrainAdapter
 from .dummy import DummyEEGAdapter
 from .peeg import PEEGAdapter
 from .reve import REVEAdapter
+from .ubm import UniversalBrainAdapter
 
 __all__ = [
     "EEGAdapter",
     "PEEGAdapter",
     "REVEAdapter",
+    "UniversalBrainAdapter",
     "CBraModAdapter",
     "CSBrainAdapter",
     "DummyEEGAdapter",

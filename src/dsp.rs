@@ -10,6 +10,7 @@
 
 use crate::coords::{MontageKind, resolve_channels};
 use crate::edf::read_edf_or_bdf;
+use crate::mat::{MatValue, read_mat_file};
 use crate::npy::{read_npy_f32, write_npy_f32};
 use crate::plan::{self, SCHEMA, file_sha256};
 use anyhow::{Context, Result, bail, ensure};
@@ -26,6 +27,8 @@ pub enum NativeView {
     AmplitudeUv100,
     RecordingZscore,
     RrestCar,
+    /// Per-recording, per-channel robust scaling `(x - median) / IQR`, clipped to `[-20, 20]` (Meta Universal Brain native EEG view).
+    RobustScale,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
@@ -417,6 +420,28 @@ pub fn view_recording_zscore(recording_uv: &[Vec<f32>]) -> Vec<Vec<f32>> {
         .collect()
 }
 
+/// Generate `robust_scale` view: per-recording, per-channel `(x - median) / IQR` clipped to `[-20, 20]`.
+pub fn view_robust_scale(recording_uv: &[Vec<f32>]) -> Vec<Vec<f32>> {
+    recording_uv
+        .iter()
+        .map(|ch| {
+            if ch.is_empty() {
+                return Vec::new();
+            }
+            let mut sorted = ch.clone();
+            sorted.sort_by(|a, b| a.total_cmp(b));
+            let n = sorted.len();
+            let q25 = sorted[n / 4] as f64;
+            let q50 = sorted[n / 2] as f64;
+            let q75 = sorted[(3 * n) / 4] as f64;
+            let iqr = (q75 - q25).max(1e-6);
+            ch.iter()
+                .map(|&v| (((v as f64 - q50) / iqr) as f32).clamp(-20.0, 20.0))
+                .collect()
+        })
+        .collect()
+}
+
 /// Full recording preprocessing pipeline: optional notch -> bandpass -> resample -> native view.
 #[allow(clippy::too_many_arguments)]
 pub fn preprocess_recording(
@@ -460,6 +485,7 @@ pub fn preprocess_recording(
             common_average_reference(&mut processed);
             view_amplitude_uv100(&processed)
         }
+        NativeView::RobustScale => view_robust_scale(&processed),
     }
 }
 
@@ -613,6 +639,25 @@ pub fn prepare_bundle(cfg: &PrepareConfig) -> Result<usize> {
                 .context("sfreq required for .npy recording entry")?;
             let rows = (0..n_ch)
                 .map(|c| flat[c * n_t..(c + 1) * n_t].to_vec())
+                .collect();
+            (ch_names, sfreq, rows)
+        } else if ext == "mat" {
+            let vars = read_mat_file(&rec_path)?;
+            let mat_val = vars
+                .get("y")
+                .or_else(|| vars.values().find(|v| matches!(v, MatValue::Numeric { shape, .. } if shape.len() == 2)))
+                .with_context(|| format!("no 2D numeric array found in {}", rec_path.display()))?;
+            let (n_ch, n_t, flat) = mat_val.as_f64_2d()?;
+            let ch_names = rec
+                .channels
+                .clone()
+                .context("channels required for .mat recording entry")?;
+            ensure!(ch_names.len() == n_ch, "channel name count mismatch for .mat");
+            let sfreq = rec
+                .sfreq
+                .context("sfreq required for .mat recording entry")?;
+            let rows = (0..n_ch)
+                .map(|c| flat[c * n_t..(c + 1) * n_t].iter().map(|&v| v as f32).collect())
                 .collect();
             (ch_names, sfreq, rows)
         } else {

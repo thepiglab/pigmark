@@ -21,6 +21,7 @@ pub enum MontageKind {
     Egi256,
     Bipolar,
     WearableBte,
+    CustomMni,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -239,7 +240,7 @@ fn lookup_monopolar_xyz(clean: &str, montage: MontageKind) -> Option<[f32; 3]> {
         MontageKind::WearableBte => {
             lookup_bte(key).or_else(|| lookup_sorted(STANDARD_1005, key))
         }
-        MontageKind::Standard1005 | MontageKind::Bipolar | MontageKind::Auto => {
+        MontageKind::Standard1005 | MontageKind::Bipolar | MontageKind::Auto | MontageKind::CustomMni => {
             lookup_sorted(STANDARD_1005, key)
                 .or_else(|| {
                     if key != "A1" && key != "A2" {
