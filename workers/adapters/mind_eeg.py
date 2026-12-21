@@ -24,6 +24,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 
 try:
     from .base import EEGAdapter
@@ -136,6 +137,7 @@ class MindEEGAdapter(EEGAdapter):
         repo_dir: Optional[str] = None,
         channel_system: str = "10-5",
         pooling: str = "last",
+        grad_ckpt_min_tokens: int = 512,
     ):
         if variant not in _VARIANT_DIMS:
             raise ValueError(f"Unknown MIND-EEG variant {variant!r}; choose from {tuple(_VARIANT_DIMS)}")
@@ -144,6 +146,7 @@ class MindEEGAdapter(EEGAdapter):
         self.repo_dir = Path(repo_dir).expanduser() if repo_dir else None
         self.channel_system = channel_system
         self.pooling = pooling
+        self.grad_ckpt_min_tokens = int(grad_ckpt_min_tokens)
         self.model: Optional[nn.Module] = None
         self.embed_dim: int = _VARIANT_DIMS[variant]
         self._mods: Optional[dict] = None
@@ -213,9 +216,17 @@ class MindEEGAdapter(EEGAdapter):
                         if np.isfinite(v).all() and nrm > 1e-6:
                             xyz_a = (v / nrm) * 0.095
                     if xyz_a is None:
-                        theta = np.pi * (idx + 0.5) / max(len(ch_names), 1)
-                        xyz_a = np.asarray([np.cos(theta), np.sin(theta), 0.2], dtype=np.float64)
-                        xyz_a = xyz_a / np.linalg.norm(xyz_a) * 0.095
+                        up = str(raw_name).upper()
+                        if "BTE" in up and ("L" in up or "LEFT" in up):
+                            ep = registry.endpoint("standard_1005", "TP9")
+                            xyz_a = np.asarray(ep.xyz, dtype=np.float64)
+                        elif "BTE" in up and ("R" in up or "RIGHT" in up):
+                            ep = registry.endpoint("standard_1005", "TP10")
+                            xyz_a = np.asarray(ep.xyz, dtype=np.float64)
+                        else:
+                            theta = np.pi * (idx + 0.5) / max(len(ch_names), 1)
+                            xyz_a = np.asarray([np.cos(theta), np.sin(theta), 0.2], dtype=np.float64)
+                            xyz_a = xyz_a / np.linalg.norm(xyz_a) * 0.095
                     a_vals.append((float(xyz_a[0]), float(xyz_a[1]), float(xyz_a[2])))
                     b_vals.append((0.0, 0.0, 0.0))
                     valid_vals.append(False)
@@ -259,14 +270,23 @@ class MindEEGAdapter(EEGAdapter):
             eeg = F.pad(eeg, (0, patch_size - eeg.shape[-1]))
 
         a_xyz, b_xyz, b_valid, reg_a, reg_b = self._resolve_geometry(ch_names, ch_xyz, eeg.device)
-        tokens = self.model.encoder(
-            eeg=eeg,
-            electrode_a_xyz=a_xyz,
-            electrode_b_xyz=b_xyz,
-            endpoint_b_valid=b_valid,
-            region_a_membership=reg_a,
-            region_b_membership=reg_b,
+        tokens, times = self.model.encoder.tokenize(
+            eeg,
+            a_xyz,
+            b_xyz,
+            b_valid,
+            reg_a,
+            reg_b,
         )
+        if self.model.training and tokens.shape[1] >= self.grad_ckpt_min_tokens:
+            def _block(attn: nn.Module, ff: nn.Module, h: torch.Tensor, tpos: torch.Tensor) -> torch.Tensor:
+                h = attn(h, time_positions=tpos) + h
+                return ff(h) + h
+
+            for attn, ff in self.model.encoder.transformer.layers:
+                tokens = checkpoint(_block, attn, ff, tokens, times, use_reentrant=False)
+        else:
+            tokens = self.model.encoder.transformer(tokens, return_out_layers=False, time_positions=times)
         if self.pooling == "tokens":
             return tokens
         if self.pooling == "last_avg":
