@@ -6,6 +6,7 @@ from .csbrain import CSBrainAdapter
 from .dummy import DummyEEGAdapter
 from .mind_eeg import MindEEGAdapter
 from .neuralace import NeuralaceAdapter
+from .opview import OpViewAdapter
 from .peeg import PEEGAdapter
 from .reve import REVEAdapter
 from .ubm import UniversalBrainAdapter
@@ -17,6 +18,7 @@ __all__ = [
     "UniversalBrainAdapter",
     "MindEEGAdapter",
     "NeuralaceAdapter",
+    "OpViewAdapter",
     "CBraModAdapter",
     "CSBrainAdapter",
     "DummyEEGAdapter",
