@@ -272,22 +272,26 @@ class _OpViewBackbone(nn.Module):
         return encode(view, model, x_256, xyz, **options)["tokens"]
 
     def forward(self, x_uv: torch.Tensor, xyz: torch.Tensor, sfreq: int = 200) -> torch.Tensor:
+        # Only FFT resampling and float64 CountSketch require autocast disabled; the 5 OpView
+        # encoders run under CUDA bf16 autocast (matching opview/pretrain/train.py) with their
+        # own internal float32/float64 operator guards, unlocking bf16 FlashAttention.
         with torch.amp.autocast(device_type=x_uv.device.type, enabled=False):
             x_256 = _resample_to_256_whole_seconds(x_uv, sfreq)
-            B, C, T_256 = x_256.shape
-            xyz = xyz.to(device=x_256.device, dtype=torch.float32)
+        B, C, T_256 = x_256.shape
+        xyz = xyz.to(device=x_256.device, dtype=torch.float32)
 
-            parts: List[torch.Tensor] = []
-            for view in VIEWS:
-                width = VIEW_OUTPUT_DIMS[view]
-                if (view == "relation" and C < 3) or (view == "projective" and C < 4):
-                    parts.append(x_256.new_zeros((B, width), dtype=torch.float32))
-                    continue
-                ro = self._get_readout(view, T_256)
-                toks = self._encode_view_tokens(view, x_256, xyz, ro.options)
+        parts: List[torch.Tensor] = []
+        for view in VIEWS:
+            width = VIEW_OUTPUT_DIMS[view]
+            if (view == "relation" and C < 3) or (view == "projective" and C < 4):
+                parts.append(x_256.new_zeros((B, width), dtype=torch.float32))
+                continue
+            ro = self._get_readout(view, T_256)
+            toks = self._encode_view_tokens(view, x_256, xyz, ro.options)
+            with torch.amp.autocast(device_type=x_uv.device.type, enabled=False):
                 vec = torch.nan_to_num(ro.differentiable(toks).float(), nan=0.0, posinf=0.0, neginf=0.0)
-                parts.append(vec)
-            return torch.cat(parts, dim=1)
+            parts.append(vec)
+        return torch.cat(parts, dim=1)
 
 
 class OpViewAdapter(EEGAdapter):
